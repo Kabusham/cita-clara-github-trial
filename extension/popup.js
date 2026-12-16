@@ -37,7 +37,7 @@ async function run(command,expectedTab,expectedDocument){
   const [execution]=await chrome.scripting.executeScript({target,func:portalAction,args:[command]});
   return {result:execution.result,tabId:tab.id,documentId:execution.documentId};
 }
-const PROFILE_KEY="citaClaraPendingProfile",ATTEMPT_KEY="citaClaraDemoAttempt",RESULT_KEY="citaClaraDemoResult",SOUND_KEY="citaClaraSound";
+const PROFILE_KEY="citaClaraPendingProfile",ATTEMPT_KEY="citaClaraDemoAttempt",RESULT_KEY="citaClaraDemoResult",SOUND_KEY="citaClaraSound",VOLUME_KEY="citaClaraVolume";
 const readSession=async key=>(await chrome.storage.session.get(key))[key];
 const writeSession=(key,value)=>chrome.storage.session.set({[key]:value});
 const observationStatus=s=>$("observation-status").textContent=s;
@@ -56,22 +56,41 @@ function prepareAudio(){
   if(!$("sound-enabled").checked)return null;
   try{const ctx=new AudioContext();ctx.resume().catch(()=>{});return ctx}catch{return null}
 }
+let alertContext=null;
+function volumePercent(value){
+  if(value==null||value==="")return 80;
+  const n=Number(value);
+  return Number.isFinite(n)?Math.max(10,Math.min(100,n)):80;
+}
+function showVolume(value){
+  const n=volumePercent(value);$("sound-volume").value=String(n);$("volume-value").textContent=n+"%";
+}
+function stopAlert(){
+  const ctx=alertContext;alertContext=null;$("stop-sound").hidden=true;
+  if(ctx)ctx.close().catch(()=>{});
+}
 function playAlert(ctx){
   if(!ctx){observationStatus("No se pudo iniciar el sonido. Comprueba el audio.");return}
+  stopAlert();alertContext=ctx;$("stop-sound").hidden=false;
   try{
-    const t=ctx.currentTime;
-    [660,880,1047].forEach((frequency,i)=>{
-      const osc=ctx.createOscillator(),gain=ctx.createGain(),start=t+i*.23;
+    const t=ctx.currentTime,peak=volumePercent($("sound-volume").value)*.0075;
+    const pattern=[660,880,1047,660,880,1047],offsets=[0,.36,.72,1.42,1.78,2.14];
+    pattern.forEach((frequency,i)=>{
+      const osc=ctx.createOscillator(),gain=ctx.createGain(),start=t+offsets[i];
       osc.type="sine";osc.frequency.value=frequency;
-      gain.gain.setValueAtTime(.001,start);gain.gain.exponentialRampToValueAtTime(.18,start+.025);gain.gain.exponentialRampToValueAtTime(.001,start+.20);
-      osc.connect(gain);gain.connect(ctx.destination);osc.start(start);osc.stop(start+.21);
-      if(i===2)osc.onended=()=>ctx.close().catch(()=>{});
+      gain.gain.setValueAtTime(.001,start);gain.gain.exponentialRampToValueAtTime(peak,start+.035);gain.gain.exponentialRampToValueAtTime(.001,start+.30);
+      osc.connect(gain);gain.connect(ctx.destination);osc.start(start);osc.stop(start+.31);
+      if(i===pattern.length-1)osc.onended=()=>{if(alertContext===ctx)stopAlert()};
     });
-  }catch{ctx.close().catch(()=>{});observationStatus("No se pudo reproducir el sonido.")}
+  }catch{stopAlert();observationStatus("No se pudo reproducir el sonido.")}
 }
-$("sound-enabled").addEventListener("change",()=>writeSession(SOUND_KEY,$("sound-enabled").checked).catch(()=>{}));
+$("sound-enabled").addEventListener("change",()=>{if(!$("sound-enabled").checked)stopAlert();writeSession(SOUND_KEY,$("sound-enabled").checked).catch(()=>{})});
 readSession(SOUND_KEY).then(v=>$("sound-enabled").checked=v===true).catch(()=>{});
+showVolume(80);
+readSession(VOLUME_KEY).then(v=>showVolume(v)).catch(()=>{});
+$("sound-volume").addEventListener("input",()=>{showVolume($("sound-volume").value);writeSession(VOLUME_KEY,volumePercent($("sound-volume").value)).catch(()=>{})});
 $("test-sound").addEventListener("click",()=>{try{const ctx=new AudioContext();ctx.resume().catch(()=>{});playAlert(ctx)}catch{observationStatus("El navegador no permite reproducir sonido.")}});
+$("stop-sound").addEventListener("click",stopAlert);
 $("send-result").addEventListener("click",()=>action(async()=>{
   const entry=await pendingResult();if(!entry){showPendingResult(null);return}
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab?.id)return;

@@ -1,4 +1,4 @@
-# Cita Clara 2.0 — extensión local 0.4.0
+# Cita Clara 2.0 — extensión local 0.4.1
 
 Primera fase, independiente del monitor en GitHub. No modifica la web ni el almacén cifrado existente.
 
@@ -45,3 +45,7 @@ Primera fase, independiente del monitor en GitHub. No modifica la web ni el alma
 - Se admite un resultado temporal por intento, válido durante 15 minutos. Si hay uno pendiente, envíalo o descártalo antes de importar otra ficha. No se repite el intento automáticamente. El panel rechaza resultados caducados, duplicados, de otra ficha o de producción.
 - Se mantienen intactos la rama principal, el Site privado publicado y el monitor en segundo plano. La comprobación de sonido, de guardado y de toda la versión 0.4.0 en Chrome real queda pendiente de la prueba del usuario.
 - Pruebas: `node --test extension/*.test.cjs local-engine/*.test.mjs site/*.test.mjs` (incluye flujo de interfaz simulado; no realiza tráfico al portal).
+
+## 0.4.1 — Aviso sonoro reforzado
+
+El usuario confirmó que el sonido de prueba 0.4.0 se oye, pero pidió más volumen. El nuevo aviso tiene seis notas en dos grupos (aproximadamente 2,45 segundos), volumen ajustable del 10 al 100 % con valor inicial del 80 %, y botón para detenerlo. Solo se emite tras una prueba explícita o un resultado positivo ficticio inspeccionado manualmente. El volumen del sistema sigue controlando el nivel físico y no se modifica.

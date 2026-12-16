@@ -10,15 +10,15 @@ function harness(){
   function el(){return {value:"",textContent:"",checked:false,hidden:false,dataset:{},children:[],listeners:{},addEventListener(k,f){this.listeners[k]=f},replaceChildren(){this.children=[];this.value=""},append(o){if(!this.children.length)this.value=o.value;this.children.push(o)}}}
   const html=fs.readFileSync(path.join(__dirname,"popup.html"),"utf8");
   for(const [,id] of html.matchAll(/\bid="([^"]+)"/g))nodes[id]=el();
-  const data={};let active={id:1,mode:"panel"},staged=null,tones=0;
+  const data={};let active={id:1,mode:"panel"},staged=null,tones=0,peaks=[],closed=0;
   const profile={nie:"DEMO-NIE",name:"Persona demo",nationality:"Marruecos",testOnly:true,recordId};
   const fields={nie:{index:0,label:"NIE",kind:"text"},name:{index:1,label:"Nombre y apellidos",kind:"text"},nationality:{index:2,label:"País de nacionalidad",kind:"select",options:[{index:1,label:"Marruecos"}]}};
   class AudioContext{
     constructor(){this.currentTime=0;this.destination={}}
     async resume(){}
-    async close(){}
+    async close(){closed++}
     createOscillator(){return {frequency:{},connect(){},start(){tones++},stop(){}}}
-    createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}
+    createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(value){peaks.push(value)}},connect(){}}}
   }
   const ctx=vm.createContext({document:{getElementById:id=>nodes[id],createElement:el},crypto,AudioContext,chrome:{
     storage:{session:{get:async k=>({[k]:data[k]}),set:async o=>Object.assign(data,JSON.parse(JSON.stringify(o))),remove:async k=>{for(const key of [].concat(k))delete data[key]}}},
@@ -39,7 +39,7 @@ function harness(){
     }}
   }});
   for(const file of ["profile.js","observations.js","portal.js","popup.js"])vm.runInContext(fs.readFileSync(path.join(__dirname,file),"utf8"),ctx);
-  return {nodes,data,click:id=>nodes[id].listeners.click(),tab:(id,mode)=>active={id,mode},staged:()=>staged,tones:()=>tones};
+  return {nodes,data,click:id=>nodes[id].listeners.click(),tab:(id,mode)=>active={id,mode},staged:()=>staged,tones:()=>tones,peaks:()=>peaks,closed:()=>closed};
 }
 test("popup flow prepares, fills, recognizes, sounds and stages one synthetic observation",async()=>{
   const h=harness();await new Promise(r=>setImmediate(r));
@@ -53,7 +53,7 @@ test("popup flow prepares, fills, recognizes, sounds and stages one synthetic ob
   assert.equal(h.data.citaClaraDemoAttempt.tabId,7);
   h.tab(7,"available");h.nodes["sound-enabled"].checked=true;
   await h.click("inspect");
-  assert.equal(h.tones(),3);
+  assert.equal(h.tones(),6);
   assert.equal(h.data.citaClaraDemoResult.state,"DEMO_SLOTS_FOUND");
   assert.equal(h.data.citaClaraDemoAttempt,undefined);
   await h.click("inspect");
@@ -73,4 +73,20 @@ test("no slots sounds no alert and cannot create linked history without a comple
   await h.click("inspect");
   assert.equal(h.tones(),0);
   assert.equal(h.data.citaClaraDemoResult,undefined);
+});
+
+test("stronger alert uses bounded gain, six tones, adjustable session volume and stop",async()=>{
+  const h=harness();await new Promise(r=>setImmediate(r));
+  assert.equal(h.nodes["sound-volume"].value,"80");
+  h.click("test-sound");
+  assert.equal(h.tones(),6);
+  assert.ok(Math.abs(Math.max(...h.peaks())-.60)<1e-8);
+  h.nodes["sound-volume"].value="100";h.nodes["sound-volume"].listeners.input();
+  assert.equal(h.data.citaClaraVolume,100);
+  h.click("test-sound");
+  assert.equal(h.tones(),12);
+  assert.equal(Math.max(...h.peaks()),.75);
+  assert.equal(h.closed(),1);
+  h.click("stop-sound");assert.equal(h.closed(),2);
+  assert.equal(h.nodes["stop-sound"].hidden,true);
 });
