@@ -1,0 +1,76 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const vm=require("node:vm");
+const fs=require("node:fs");
+const path=require("node:path");
+const crypto=require("node:crypto");
+const recordId="dcd7a141-0199-4bf1-9e90-e1d6a4ed6523";
+function harness(){
+  const nodes={};
+  function el(){return {value:"",textContent:"",checked:false,hidden:false,dataset:{},children:[],listeners:{},addEventListener(k,f){this.listeners[k]=f},replaceChildren(){this.children=[];this.value=""},append(o){if(!this.children.length)this.value=o.value;this.children.push(o)}}}
+  const html=fs.readFileSync(path.join(__dirname,"popup.html"),"utf8");
+  for(const [,id] of html.matchAll(/\bid="([^"]+)"/g))nodes[id]=el();
+  const data={};let active={id:1,mode:"panel"},staged=null,tones=0;
+  const profile={nie:"DEMO-NIE",name:"Persona demo",nationality:"Marruecos",testOnly:true,recordId};
+  const fields={nie:{index:0,label:"NIE",kind:"text"},name:{index:1,label:"Nombre y apellidos",kind:"text"},nationality:{index:2,label:"País de nacionalidad",kind:"select",options:[{index:1,label:"Marruecos"}]}};
+  class AudioContext{
+    constructor(){this.currentTime=0;this.destination={}}
+    async resume(){}
+    async close(){}
+    createOscillator(){return {frequency:{},connect(){},start(){tones++},stop(){}}}
+    createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}
+  }
+  const ctx=vm.createContext({document:{getElementById:id=>nodes[id],createElement:el},crypto,AudioContext,chrome:{
+    storage:{session:{get:async k=>({[k]:data[k]}),set:async o=>Object.assign(data,JSON.parse(JSON.stringify(o))),remove:async k=>{for(const key of [].concat(k))delete data[key]}}},
+    tabs:{query:async()=>[{id:active.id}],create:async()=>{}},
+    scripting:{executeScript:async({target,func,args})=>{
+      assert.equal(target.tabId,active.id);
+      if(func.name==="readPreparedProfile")return [{result:{state:"PROFILE_READY",profile}}];
+      if(func.name==="stageDemoObservation"){staged=JSON.parse(JSON.stringify(args[0]));return [{result:{state:"STAGED"}}]}
+      if(args[0].mode==="fill_batch"){
+        assert.equal(args[0].confirmed,true);
+        assert.equal(args[0].entries.nie.value,profile.nie);
+        return [{result:{state:"BATCH_FILLED"}}];
+      }
+      if(active.mode==="form")return [{documentId:"fixture-document",result:{state:"FORM_READY",fields:Object.values(fields),batch:fields,demo:true}}];
+      if(active.mode==="available")return [{result:{state:"DEMO_SLOTS_FOUND",fields:[],demo:true}}];
+      if(active.mode==="empty")return [{result:{state:"DEMO_NO_SLOTS",fields:[],demo:true}}];
+      throw Error("unexpected fixture");
+    }}
+  }});
+  for(const file of ["profile.js","observations.js","portal.js","popup.js"])vm.runInContext(fs.readFileSync(path.join(__dirname,file),"utf8"),ctx);
+  return {nodes,data,click:id=>nodes[id].listeners.click(),tab:(id,mode)=>active={id,mode},staged:()=>staged,tones:()=>tones};
+}
+test("popup flow prepares, fills, recognizes, sounds and stages one synthetic observation",async()=>{
+  const h=harness();await new Promise(r=>setImmediate(r));
+  await h.click("import-profile");
+  h.tab(7,"form");await h.click("inspect");
+  assert.equal(h.nodes["batch-nie"].value,"DEMO-NIE");
+  assert.equal(h.nodes["batch-name"].value,"Persona demo");
+  h.nodes["batch-consent"].checked=true;
+  await h.click("fill-batch");
+  assert.equal(h.data.citaClaraDemoAttempt.recordId,recordId);
+  assert.equal(h.data.citaClaraDemoAttempt.tabId,7);
+  h.tab(7,"available");h.nodes["sound-enabled"].checked=true;
+  await h.click("inspect");
+  assert.equal(h.tones(),3);
+  assert.equal(h.data.citaClaraDemoResult.state,"DEMO_SLOTS_FOUND");
+  assert.equal(h.data.citaClaraDemoAttempt,undefined);
+  await h.click("inspect");
+  assert.equal(h.data.citaClaraDemoResult.state,"DEMO_SLOTS_FOUND");
+  h.tab(1,"panel");await h.click("send-result");
+  assert.equal(h.staged().recordId,recordId);
+  assert.equal(h.staged().mode,"DEMO");
+  assert.equal(h.data.citaClaraDemoResult,undefined);
+  const {attachObservation}=await import("../site/observations.mjs");
+  const saved=attachObservation(h.staged(),[{id:recordId,clientName:"Persona demo"}]);
+  assert.equal(saved.state,"SAVED");
+  assert.equal(saved.records[0].observations[0].state,"DEMO_SLOTS_FOUND");
+});
+test("no slots sounds no alert and cannot create linked history without a completed batch",async()=>{
+  const h=harness();await new Promise(r=>setImmediate(r));
+  h.tab(8,"empty");h.nodes["sound-enabled"].checked=true;
+  await h.click("inspect");
+  assert.equal(h.tones(),0);
+  assert.equal(h.data.citaClaraDemoResult,undefined);
+});

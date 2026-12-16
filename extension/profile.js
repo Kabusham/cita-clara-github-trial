@@ -11,7 +11,9 @@ function readPreparedProfile(env=globalThis){
   const read=id=>doc.getElementById(id)?.textContent.trim()||"";
   const nie=read("prepared-nie"),name=read("prepared-name"),nationality=read("prepared-nationality");
   if(!nie||nie.length>30||!name||name.length>200||nationality.length>100||[nie,name,nationality].some(s=>/[\r\n]/.test(s)))return {state:"INVALID_PROFILE"};
-  return {state:"PROFILE_READY",profile:{nie,name,nationality,testOnly:local}};
+  const recordId=box.dataset.recordId;
+  const validId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(recordId||"");
+  return {state:"PROFILE_READY",profile:{nie,name,nationality,testOnly:local,...(local&&validId?{recordId}:{})}};
 }
 function isFreshProfile(entry,now=Date.now()){
   return !!entry&&typeof entry.at==="number"&&entry.at<=now&&now-entry.at<=300000&&!!entry.profile;

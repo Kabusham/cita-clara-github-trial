@@ -1,7 +1,14 @@
 function portalAction(command={mode:"inspect"}, env=globalThis){
   const doc=env.document, loc=env.location;
   const hosts=["icp.administracionelectronica.gob.es","citaprevia.administracionelectronica.gob.es"];
-  const demo=loc.origin==="http://127.0.0.1:8765"&&loc.pathname==="/demo-form"&&doc.getElementById?.("cita-clara-offline-demo")?.textContent==="DEMO LOCAL SIN ENVÍO";
+  const localDemo=loc.origin==="http://127.0.0.1:8765"&&doc.getElementById?.("cita-clara-offline-demo")?.textContent==="DEMO LOCAL SIN ENVÍO";
+  const demoResults={"/demo-result/available":"DEMO_SLOTS_FOUND","/demo-result/empty":"DEMO_NO_SLOTS","/demo-result/error":"DEMO_ERROR","/demo-result/verification":"DEMO_VERIFICATION","/demo-result/blocked":"DEMO_BLOCKED","/demo-result/unknown":"DEMO_UNKNOWN"};
+  if(localDemo&&Object.hasOwn(demoResults,loc.pathname)){
+    const marker=doc.getElementById?.("cita-clara-demo-result");
+    if(command.mode!=="inspect"||!marker||marker.hidden||!marker.getClientRects().length||marker.dataset.state!==demoResults[loc.pathname])return {state:"REVIEW_MANUALLY",fields:[],demo:true};
+    return {state:demoResults[loc.pathname],fields:[],demo:true};
+  }
+  const demo=localDemo&&loc.pathname==="/demo-form";
   if(!demo&&(loc.protocol!=="https:"||!hosts.includes(loc.hostname)||!/^\/icpplus(?:\/|$)/i.test(loc.pathname)))return {state:"WRONG_PAGE",fields:[]};
   const normalize=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
   const canonical=s=>normalize(s).replace(/\bn\s*\.?\s*i\s*\.?\s*e\b\.?/g,"nie").replace(/\bn\s*\.?\s*i\s*\.?\s*f\b\.?/g,"nif").replace(/\bd\s*\.?\s*n\s*\.?\s*i\b\.?/g,"dni");

@@ -1,4 +1,4 @@
-# Cita Clara 2.0 — extensión local 0.3.0
+# Cita Clara 2.0 — extensión local 0.4.0
 
 Primera fase, independiente del monitor en GitHub. No modifica la web ni el almacén cifrado existente.
 
@@ -19,12 +19,12 @@ Primera fase, independiente del monitor en GitHub. No modifica la web ni el alma
 - Solo opera por acción explícita en HTTPS ICP+ de los dos hosts autorizados, el panel exacto y el formulario de laboratorio en loopback. No pulsa botones, no envía formularios, no consulta en bucle y no reserva.
 - Los datos introducidos solo se usan para rellenar el campo o los tres campos elegidos y se borran de la interfaz tras la acción. Las fichas transferidas usan memoria de sesión de la extensión temporalmente. No se sincronizan con GitHub, Telegram ni la web existente.
 - NO_SLOTS requiere una frase explícita de ausencia de citas; la pantalla «Opciones de la cita» se identifica como MANUAL_OPTIONS si no hay campos ni resultado explícito; toda página desconocida queda REVIEW_MANUALLY. No hay estado de reserva confirmada.
-- Los campos dependen de etiquetas reales del portal. En la versión 0.1.1 las capturas del usuario mostraron detección de provincia, oficina, NIE, nombre, nacionalidad y NO_SLOTS; no se ha verificado el DOM de producción directamente ni la nueva función de tres campos en el sitio real. Prueba con datos ficticios sin enviar el formulario antes de usarla con datos reales. No enviar datos de terceros sin autorización.
-- No se ha implementado integración móvil, notificaciones ni búsqueda en segundo plano; deben quedar desactivadas hasta comprobar acceso y requisitos del servicio.
+- Los campos dependen de etiquetas reales del portal. En la versión 0.1.1 las capturas del usuario mostraron detección de provincia, oficina, NIE, nombre, nacionalidad y NO_SLOTS; no se ha verificado el DOM de producción directamente directamente desde el entorno de desarrollo. Prueba con datos ficticios sin enviar el formulario antes de usarla con datos reales. No enviar datos de terceros sin autorización.
+- No se ha implementado integración móvil, notificaciones reales ni búsqueda en segundo plano; deben quedar desactivadas hasta comprobar acceso y requisitos del servicio.
 
 ## Pruebas
 
-`node --test extension/portal.test.cjs` desde la raíz. Pruebas sintéticas, no tráfico al portal. La comprobación de instalación y compatibilidad real de la versión 0.2.0 sigue pendiente.
+`node --test extension/portal.test.cjs` desde la raíz. Pruebas sintéticas, no tráfico al portal. La captura del usuario verificó la carga conjunta de la versión 0.2.0 en ICP+. La versión 0.3.0 fue verificada en su navegador de extremo a extremo con datos ficticios en el laboratorio.
 
 ## 0.3.0 — Ficha temporal desde el panel
 
@@ -35,3 +35,13 @@ Primera fase, independiente del monitor en GitHub. No modifica la web ni el alma
 5. La ficha preparada en el panel caduca para importación después de dos minutos. Una ficha importada es utilizable durante cinco minutos y se elimina al cargarla en el popup, descartarla, al detectar su caducidad o al cerrar el navegador. Se usa `chrome.storage.session`, no almacenamiento persistente. El panel permite cerrar o bloquear la ficha visible en cualquier momento. Cerrarla no elimina una copia ya importada en la extensión.
 6. El modo de prueba local solo acepta fichas del propio panel local. No se cargan en ICP+. La integración prevista para el panel publicado en GitHub Pages se conserva en esta rama; no se ha desplegado ni se ha probado en producción. El Site privado independiente no se modifica.
 7. Si la nacionalidad no coincide exactamente con una sola opción (ignorando acentos, espacios y mayúsculas), se elige manualmente. El usuario revisa y pulsa cada acción. No se rellenan automáticamente los campos al inspeccionar, no se envía ninguna solicitud.
+
+## 0.4.0 — Historial por cliente y aviso sonoro (laboratorio)
+
+- El panel local permite filtrar fichas por nombre, referencia, NIE, provincia o trámite. Las fichas existentes se conservan con la misma clave local.
+- Importa una ficha local, abre `/demo-form` en otra pestaña, inspecciona y confirma los tres campos como antes. Se vincula el expediente mediante un identificador aleatorio, sin guardar nombre, NIE o nacionalidad en el registro temporal de observaciones. Si se cambian los datos, no se vincula el resultado a la ficha.
+- En esa misma pestaña elige «Simular citas disponibles», «Simular sin citas» u otro escenario. Abre la extensión, activa opcionalmente «Aviso sonoro para citas FICTICIAS» y pulsa Inspeccionar página. Solo la página local de resultado positivo con marcador exacto puede activar el sonido; «Probar sonido» permite verificar el audio manualmente. El resultado muestra explícitamente su carácter ficticio. No hay detección positiva real del portal verificada.
+- Con el resultado temporal listo, vuelve a la pestaña del panel local desbloqueado, abre la extensión y pulsa «Enviar resultado al panel». Cierra la extensión, revisa el cliente y pulsa «Guardar resultado recibido». No cierres el panel antes de guardar el resultado recibido. El panel guarda hasta 100 observaciones recientes por ficha, cifradas con la misma clave.
+- Se admite un resultado temporal por intento, válido durante 15 minutos. Si hay uno pendiente, envíalo o descártalo antes de importar otra ficha. No se repite el intento automáticamente. El panel rechaza resultados caducados, duplicados, de otra ficha o de producción.
+- Se mantienen intactos la rama principal, el Site privado publicado y el monitor en segundo plano. La comprobación de sonido, de guardado y de toda la versión 0.4.0 en Chrome real queda pendiente de la prueba del usuario.
+- Pruebas: `node --test extension/*.test.cjs local-engine/*.test.mjs site/*.test.mjs` (incluye flujo de interfaz simulado; no realiza tráfico al portal).

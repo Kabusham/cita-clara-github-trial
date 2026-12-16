@@ -1,6 +1,12 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const messages={
+  DEMO_SLOTS_FOUND:"Citas FICTICIAS disponibles. توجد مواعيد وهمية — لا يوجد حجز حقيقي",
+  DEMO_NO_SLOTS:"No hay citas ficticias. لا توجد مواعيد وهمية",
+  DEMO_ERROR:"Error técnico simulado. خطأ تقني تجريبي",
+  DEMO_VERIFICATION:"Verificación humana simulada. تحقق تجريبي",
+  DEMO_BLOCKED:"Acceso rechazado simulado. رفض اتصال تجريبي",
+  DEMO_UNKNOWN:"Resultado desconocido simulado. نتيجة تجريبية غير معروفة",
   ERROR_TECNICO:"El portal muestra un error técnico. Detén la prueba y vuelve más tarde. خطأ تقني في الموقع الحكومي",
   WRONG_PAGE:"Abre ICP+ en la pestaña activa. افتح الموقع الرسمي",
   ACCESS_REJECTED:"Acceso rechazado. No reintentar automáticamente. تم رفض الاتصال",
@@ -15,10 +21,10 @@ const messages={
   FORM_CHANGED:"El formulario cambió. Inspecciona de nuevo. تغير النموذج",
   INVALID_ACTION:"Datos incompletos o no válidos. Verifica los datos. تحقق من البيانات"
 };
-let fields=[],batch=null,inspectedTab=null,inspectedDocument=null,busy=false;
-function status(s){$("status").textContent=messages[s]||s}
+let fields=[],batch=null,inspectedTab=null,inspectedDocument=null,busy=false,loadedProfile=null;
+function status(s){$("status").textContent=messages[s]||s;$("status").dataset.demo=String(DEMO_STATES.includes(s));}
 function clear(){
-  fields=[];batch=null;inspectedTab=null;inspectedDocument=null;
+  fields=[];batch=null;inspectedTab=null;inspectedDocument=null;loadedProfile=null;
   $("editor").hidden=true;$("batch").hidden=true;$("value").value="";
   $("field").replaceChildren();$("option").replaceChildren();
   $("batch-nie").value="";$("batch-name").value="";$("batch-nationality").replaceChildren();$("batch-consent").checked=false;
@@ -31,7 +37,65 @@ async function run(command,expectedTab,expectedDocument){
   const [execution]=await chrome.scripting.executeScript({target,func:portalAction,args:[command]});
   return {result:execution.result,tabId:tab.id,documentId:execution.documentId};
 }
-const PROFILE_KEY="citaClaraPendingProfile";
+const PROFILE_KEY="citaClaraPendingProfile",ATTEMPT_KEY="citaClaraDemoAttempt",RESULT_KEY="citaClaraDemoResult",SOUND_KEY="citaClaraSound";
+const readSession=async key=>(await chrome.storage.session.get(key))[key];
+const writeSession=(key,value)=>chrome.storage.session.set({[key]:value});
+const observationStatus=s=>$("observation-status").textContent=s;
+async function pendingResult(){
+  const entry=await readSession(RESULT_KEY);
+  if(entry&&!isRecent(entry.at)){await chrome.storage.session.remove(RESULT_KEY);return null}
+  return entry||null;
+}
+function showPendingResult(entry){
+  $("result-actions").hidden=!entry;
+  observationStatus(entry?"Resultado temporal: "+messages[entry.state]+". Abre el panel local para enviarlo.":"Sin resultado temporal.");
+}
+async function refreshResult(){showPendingResult(await pendingResult())}
+// The only automated sound is triggered by inspecting a known positive DEMO result.
+function prepareAudio(){
+  if(!$("sound-enabled").checked)return null;
+  try{const ctx=new AudioContext();ctx.resume().catch(()=>{});return ctx}catch{return null}
+}
+function playAlert(ctx){
+  if(!ctx){observationStatus("No se pudo iniciar el sonido. Comprueba el audio.");return}
+  try{
+    const t=ctx.currentTime;
+    [660,880,1047].forEach((frequency,i)=>{
+      const osc=ctx.createOscillator(),gain=ctx.createGain(),start=t+i*.23;
+      osc.type="sine";osc.frequency.value=frequency;
+      gain.gain.setValueAtTime(.001,start);gain.gain.exponentialRampToValueAtTime(.18,start+.025);gain.gain.exponentialRampToValueAtTime(.001,start+.20);
+      osc.connect(gain);gain.connect(ctx.destination);osc.start(start);osc.stop(start+.21);
+      if(i===2)osc.onended=()=>ctx.close().catch(()=>{});
+    });
+  }catch{ctx.close().catch(()=>{});observationStatus("No se pudo reproducir el sonido.")}
+}
+$("sound-enabled").addEventListener("change",()=>writeSession(SOUND_KEY,$("sound-enabled").checked).catch(()=>{}));
+readSession(SOUND_KEY).then(v=>$("sound-enabled").checked=v===true).catch(()=>{});
+$("test-sound").addEventListener("click",()=>{try{const ctx=new AudioContext();ctx.resume().catch(()=>{});playAlert(ctx)}catch{observationStatus("El navegador no permite reproducir sonido.")}});
+$("send-result").addEventListener("click",()=>action(async()=>{
+  const entry=await pendingResult();if(!entry){showPendingResult(null);return}
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab?.id)return;
+  const [execution]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:stageDemoObservation,args:[entry]});
+  if(execution.result?.state==="STAGED"||execution.result?.state==="ALREADY_SAVED"){
+    await chrome.storage.session.remove(RESULT_KEY);showPendingResult(null);
+    observationStatus(execution.result.state==="STAGED"?"Resultado enviado al panel. Ciérrame y pulsa Guardar resultado recibido.":"El resultado ya estaba guardado.");
+    return;
+  }
+  observationStatus("No se pudo enviar. Abre el panel local desbloqueado con el mismo expediente.");
+}));
+$("discard-result").addEventListener("click",()=>action(async()=>{await chrome.storage.session.remove(RESULT_KEY);showPendingResult(null)}));
+refreshResult().catch(()=>observationStatus("No se pudo leer el resultado temporal."));
+async function captureDemoResult(result,tabId){
+  if(!DEMO_STATES.includes(result.state)||result.demo!==true)return;
+  const pending=await pendingResult();
+  if(pending){showPendingResult(pending);return}
+  const entry=buildDemoObservation(await readSession(ATTEMPT_KEY),result,tabId);
+  if(!entry){observationStatus("Resultado reconocido sin ficha vinculada. Rellena desde una ficha de prueba para registrar un intento.");return}
+  await writeSession(RESULT_KEY,entry);
+  await chrome.storage.session.remove(ATTEMPT_KEY);
+  showPendingResult(entry);
+}
+
 const profileStatus=s=>$("profile-status").textContent=s;
 async function pendingProfile(){
   const entry=(await chrome.storage.session.get(PROFILE_KEY))[PROFILE_KEY];
@@ -41,7 +105,8 @@ async function pendingProfile(){
 $("import-profile").addEventListener("click",()=>action(async()=>{
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   if(!tab?.id)return;
-  await chrome.storage.session.remove(PROFILE_KEY);
+  if(await pendingResult()){profileStatus("Envía o descarta el resultado anterior antes de importar otra ficha.");return}
+  await chrome.storage.session.remove([PROFILE_KEY,ATTEMPT_KEY]);
   clear();
   const [execution]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:readPreparedProfile});
   const result=execution.result;
@@ -51,7 +116,7 @@ $("import-profile").addEventListener("click",()=>action(async()=>{
   profileStatus("Ficha importada. Cambia a la pestaña del formulario y pulsa Inspeccionar página. Caduca en 5 minutos.");
 }));
 $("discard-profile").addEventListener("click",()=>action(async()=>{
-  await chrome.storage.session.remove(PROFILE_KEY);clear();profileStatus("Ficha eliminada.");
+  await chrome.storage.session.remove([PROFILE_KEY,ATTEMPT_KEY]);clear();profileStatus("Ficha eliminada.");
 }));
 pendingProfile().then(entry=>{if(entry)profileStatus("Ficha temporal lista. Inspecciona el formulario.")}).catch(()=>profileStatus("No se pudo leer la ficha temporal."));
 function option(parent,value,text){const o=document.createElement("option");o.value=String(value);o.textContent=text;parent.append(o)}
@@ -65,17 +130,28 @@ function commandFor(f){return {index:f.index,label:f.label,kind:f.kind}}
 async function action(fn){
   if(busy)return;
   busy=true;
-  const ids=["open","inspect","fill","fill-batch","import-profile","discard-profile"];
+  const ids=["open","inspect","fill","fill-batch","import-profile","discard-profile","send-result","discard-result","test-sound"];
   ids.forEach(id=>$(id).disabled=true);
   try{await fn()}
-  catch{clear();status("No se pudo acceder a esta página. Inspecciona de nuevo el portal oficial.")}
+  catch{clear();status("No se pudo completar la acción. Revisa la pestaña activa e inténtalo de nuevo manualmente.")}
   finally{busy=false;ids.forEach(id=>$(id).disabled=false)}
 }
 $("open").addEventListener("click",()=>action(async()=>{clear();await chrome.tabs.create({url:"https://icp.administracionelectronica.gob.es/icpplus/index.html"})}));
-$("inspect").addEventListener("click",()=>action(async()=>{
+$("inspect").addEventListener("click",()=>{
+  if(busy)return;
+  const audio=prepareAudio();
+  return action(async()=>{
+  let alerted=false;
+  try{
   clear();
   const {result,tabId,documentId}=await run({mode:"inspect"});
   status(result.state);fields=result.fields||[];batch=result.batch||null;
+  if(DEMO_STATES.includes(result.state)&&result.demo===true){
+    await captureDemoResult(result,tabId);
+    if(result.state==="DEMO_SLOTS_FOUND"&&audio){playAlert(audio);alerted=true}
+    return;
+  }
+  if(result.demo===true&&batch)await chrome.storage.session.remove(ATTEMPT_KEY);
   if(fields.length){
     inspectedTab=tabId;inspectedDocument=documentId||null;
     fields.forEach((f,i)=>option($("field"),i,f.label));$("editor").hidden=false;showField();
@@ -89,13 +165,15 @@ $("inspect").addEventListener("click",()=>action(async()=>{
       const p=entry.profile;
       await chrome.storage.session.remove(PROFILE_KEY);
       if(!canUseProfile(p,result.demo)){profileStatus("La ficha no corresponde a este entorno. Usa las fichas del panel local solo en el formulario de prueba.");return}
-      $("batch-nie").value=p.nie;$("batch-name").value=p.name;
+      loadedProfile=p;$("batch-nie").value=p.nie;$("batch-name").value=p.name;
       const i=findNationality(batch.nationality.options,p.nationality);
       if(i>=0)$("batch-nationality").value=String(i);
       profileStatus(i>=0?"Ficha cargada. Revisa los tres datos y confirma.":"Ficha cargada. Selecciona la nacionalidad manualmente.");
     }
   }
-}));
+  }finally{if(audio&&!alerted)audio.close().catch(()=>{})}
+  });
+});
 $("field").addEventListener("change",showField);
 $("fill").addEventListener("click",()=>action(async()=>{
   const f=fields[Number($("field").value)];if(!f||inspectedTab===null)return;
@@ -116,5 +194,11 @@ $("fill-batch").addEventListener("click",()=>action(async()=>{
     nationality:{...commandFor(batch.nationality),optionIndex:opt.index,optionLabel:opt.label}
   }};
   const tab=inspectedTab,documentId=inspectedDocument;
+  const wasDemo=loadedProfile?.testOnly===true;
+  const attempt=createDemoAttempt(loadedProfile,{nie,name,nationality:opt.label},tab,crypto.randomUUID());
   clear();const {result}=await run(cmd,tab,documentId);status(result.state);
+  if(result.state==="BATCH_FILLED"&&attempt){
+    await writeSession(ATTEMPT_KEY,attempt);
+    observationStatus("Ficha de práctica vinculada. Elige un resultado simulado en el formulario.");
+  }else if(wasDemo&&result.state==="BATCH_FILLED"){observationStatus("Datos modificados o ficha antigua: no se vinculará ningún resultado a un cliente.");}
 }));

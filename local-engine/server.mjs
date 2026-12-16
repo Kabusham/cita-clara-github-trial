@@ -8,7 +8,18 @@ const fixtures=[["DEMO-001","Zaragoza","Toma de huellas"],["DEMO-002","Madrid","
 let records=fixtures.map(([id,province,procedure])=>({id,province,procedure,state:"READY",archived:false,slots:[]}));
 let logs=[];
 const today=()=>{const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Madrid",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());return ["year","month","day"].map(type=>parts.find(p=>p.type===type).value).join("-")};
-const assets={"/":["index.html","text/html; charset=utf-8"],"/app.js":["app.js","text/javascript; charset=utf-8"],"/style.css":["style.css","text/css; charset=utf-8"],"/panel/":["../site/index.html","text/html; charset=utf-8"],"/panel/index.html":["../site/index.html","text/html; charset=utf-8"],"/panel/app.js":["../site/app.js","text/javascript; charset=utf-8"],"/panel/styles.css":["../site/styles.css","text/css; charset=utf-8"],"/panel/oficinas-extranjeria.json":["../site/oficinas-extranjeria.json","application/json; charset=utf-8"],"/demo-form":["demo-form.html","text/html; charset=utf-8"]};
+const assets={"/":["index.html","text/html; charset=utf-8"],"/app.js":["app.js","text/javascript; charset=utf-8"],"/style.css":["style.css","text/css; charset=utf-8"],"/panel/":["../site/index.html","text/html; charset=utf-8"],"/panel/index.html":["../site/index.html","text/html; charset=utf-8"],"/panel/app.js":["../site/app.js","text/javascript; charset=utf-8"],"/panel/observations.mjs":["../site/observations.mjs","text/javascript; charset=utf-8"],"/panel/styles.css":["../site/styles.css","text/css; charset=utf-8"],"/panel/oficinas-extranjeria.json":["../site/oficinas-extranjeria.json","application/json; charset=utf-8"],"/demo-form":["demo-form.html","text/html; charset=utf-8"]};
+const demoResults={
+  "/demo-result/available":["DEMO_SLOTS_FOUND","Citas FICTICIAS disponibles","Ejemplo: una cita ficticia a las 09:30. No es una cita real ni reservable."],
+  "/demo-result/empty":["DEMO_NO_SLOTS","No hay citas ficticias disponibles","Simulación de ausencia de citas."],
+  "/demo-result/error":["DEMO_ERROR","Error técnico simulado","Detén la comprobación."],
+  "/demo-result/verification":["DEMO_VERIFICATION","Verificación humana simulada","No se resuelve ninguna verificación."],
+  "/demo-result/blocked":["DEMO_BLOCKED","Acceso rechazado simulado","No se reintenta automáticamente."],
+  "/demo-result/unknown":["DEMO_UNKNOWN","Respuesta no reconocida (simulación)","Revisa manualmente."]
+};
+function demoResultHtml([state,title,description]){
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cita Clara — Resultado simulado</title><link rel="stylesheet" href="/style.css"></head><body><header><h1>Resultado de práctica</h1><p id="cita-clara-offline-demo">DEMO LOCAL SIN ENVÍO</p><p>نتيجة وهمية — لا يوجد حجز حقيقي</p></header><main><section><h2 id="cita-clara-demo-result" data-state="${state}">${title}</h2><p>${description}</p><p>Abre Cita Clara y pulsa Inspeccionar página para reconocer el resultado.</p><p><a href="/demo-form">Volver a formulario de práctica</a> · <a href="/panel/">Volver al panel de prueba</a></p></section></main></body></html>`;
+}
 function send(res,status,value,type="application/json; charset=utf-8",raw=false){res.writeHead(status,{"Content-Type":type,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'","Referrer-Policy":"same-origin"});res.end(!raw&&type.startsWith("application/json")?JSON.stringify(value):value)}
 function snapshot(){return {mode:"SIMULATION_ONLY",today:today(),records,logs}}
 async function readJson(req){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>4096)throw Error("TOO_LARGE");chunks.push(chunk)}return JSON.parse(Buffer.concat(chunks).toString("utf8"))}
@@ -17,6 +28,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.headers.host!==HOST+":"+PORT)return send(res,403,{error:"INVALID_HOST"});
     if(req.headers.origin&&req.headers.origin!==origin)return send(res,403,{error:"INVALID_ORIGIN"});
     if(req.headers["sec-fetch-site"]==="cross-site")return send(res,403,{error:"CROSS_SITE"});
+    if(req.method==="GET"&&Object.hasOwn(demoResults,req.url))return send(res,200,demoResultHtml(demoResults[req.url]),"text/html; charset=utf-8",true);
     if(req.method==="GET"&&Object.hasOwn(assets,req.url)){const [name,type]=assets[req.url];return send(res,200,await readFile(new URL(name,import.meta.url)),type,true)}
     if(req.method==="GET"&&req.url==="/api/session")return send(res,200,{token,...snapshot()});
     if(req.method!=="POST"||req.url!=="/api/action")return send(res,404,{error:"NOT_FOUND"});

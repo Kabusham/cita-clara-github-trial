@@ -49,10 +49,10 @@ class SiteTests(unittest.TestCase):
             if path == "oficinas-extranjeria.json":
                 route.fulfill(content_type="application/json", body=json.dumps(DIRECTORY))
                 return
-            if path not in {"index.html", "app.js", "styles.css"}:
+            if path not in {"index.html", "app.js", "styles.css", "observations.mjs"}:
                 route.abort()
                 return
-            content_type = {"index.html": "text/html", "app.js": "text/javascript", "styles.css": "text/css"}[path]
+            content_type = {"index.html": "text/html", "app.js": "text/javascript", "observations.mjs": "text/javascript", "styles.css": "text/css"}[path]
             route.fulfill(content_type=content_type, body=(ROOT / path).read_text())
         self.context.route("**/*", route_handler)
         self.page = self.context.new_page()

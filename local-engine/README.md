@@ -32,3 +32,7 @@ Pendiente: prueba de arranque real en Node.js y navegador; prueba manual de la e
 ## Prueba de conexión con la extensión 0.3.0
 
 La página principal enlaza a `/panel/`, copia local del panel con almacén cifrado en el navegador (usar exclusivamente datos ficticios), y a `/demo-form`, formulario de práctica sin envío. Pulsa «Completar ejemplo ficticio» después de abrir el panel. El almacenamiento del panel de práctica es independiente del de la web publicada. Instala la nueva versión de la extensión desde la misma descarga. El motor y los escenarios de simulación no conectan al portal oficial.
+
+## Versión 0.4.0 del laboratorio
+
+Las seis páginas `/demo-result/*` son resultados prefijados ficticios, no datos de disponibilidad. Después de rellenar los tres campos con una ficha de prueba, elige un resultado en la misma pestaña, inspecciónalo manualmente con la extensión y envíalo al panel. Revisa y guarda en el expediente. El almacén cifrado del panel permanece en el navegador; el servidor no recibe ni persiste los datos del cliente.

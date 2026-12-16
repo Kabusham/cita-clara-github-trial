@@ -2,3 +2,5 @@
 #batch{border:1px solid #c6dbe8;border-radius:10px;padding:12px;background:#fff;margin:12px 0}#batch h2{font-size:15px;margin:0 0 5px}#batch p{font-size:12px;color:#46596b}#batch .consent{display:flex;align-items:flex-start;gap:8px;font-size:12px;font-weight:400;margin:12px 0}#batch .consent input{width:auto;margin:3px 0 0}#fill-batch{width:100%}#batch+#editor{border-top:1px solid #d5dee6;padding-top:8px}
 
 #transfer{background:#e8eff3;border-radius:8px;padding:10px;margin-top:12px;display:grid;gap:6px}#discard-profile{background:#eef4f7;color:#143c57;border:1px solid #b5c5ce}#profile-status{font-size:12px;margin:2px 0}
+
+#observations{border:1px solid #c6dbe8;border-radius:10px;padding:10px;margin-top:12px;background:white}#observations h2{font-size:14px;margin:0 0 6px}#observations .sound-option{display:flex;align-items:center;gap:7px;font-size:12px}#observations input{width:auto}#observations button{width:100%;margin-top:5px}#observations .subtle{background:#eef4f7;color:#143c57;border:1px solid #b5c5ce}#observation-status{font-size:12px}#status[data-demo="true"]{border:2px solid #e8b44d;background:#fff8e4}

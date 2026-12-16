@@ -1,0 +1,25 @@
+export const demoStateLabels=Object.freeze({
+  DEMO_SLOTS_FOUND:"Citas FICTICIAS disponibles",
+  DEMO_NO_SLOTS:"Sin citas ficticias",
+  DEMO_ERROR:"Error técnico simulado",
+  DEMO_VERIFICATION:"Verificación humana simulada",
+  DEMO_BLOCKED:"Acceso rechazado simulado",
+  DEMO_UNKNOWN:"Resultado desconocido simulado"
+});
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export function validateObservation(raw,records,now=Date.now()){
+  if(!raw||typeof raw!=="object"||raw.mode!=="DEMO"||!uuid.test(raw.id||"")||!uuid.test(raw.recordId||"")||!Object.hasOwn(demoStateLabels,raw.state)||!Number.isSafeInteger(raw.at)||raw.at>now||now-raw.at>900000)return {state:"INVALID"};
+  const r=records.find(r=>r.id===raw.recordId);
+  if(!r)return {state:"MISSING_RECORD"};
+  if(records.some(r=>Array.isArray(r.observations)&&r.observations.some(o=>o.id===raw.id)))return {state:"DUPLICATE"};
+  return {state:"READY",record:r,observation:{id:raw.id,state:raw.state,at:raw.at,mode:"DEMO"}};
+}
+export function attachObservation(raw,records,now=Date.now()){
+  const checked=validateObservation(raw,records,now);
+  if(checked.state!=="READY")return checked;
+  return {state:"SAVED",records:records.map(r=>r.id===checked.record.id?{...r,observations:[checked.observation,...(Array.isArray(r.observations)?r.observations:[])].slice(0,100)}:r)};
+}
+export function filterRecords(records,query){
+  const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  const q=norm(query);return q?records.filter(r=>[r.clientName,r.client,r.documentNumber,r.province,r.procedure].some(v=>norm(v).includes(q))):records;
+}

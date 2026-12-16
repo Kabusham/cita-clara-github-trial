@@ -42,3 +42,7 @@ el repositorio, los registros de ejecución o los artefactos públicos.
 ## Prueba del usuario — 16/12/2026
 
 Una captura del usuario muestra la extensión 0.2.0 con el estado «Tres campos rellenados» y el NIE, nombre y nacionalidad presentes en el formulario de ICP+. Esto verifica visualmente la carga conjunta de campos, no el envío, la aceptación de los datos por el portal, la disponibilidad ni una reserva. La rama de desarrollo añade un circuito local de prueba de transferencia de ficha. No se ha desplegado en producción.
+
+## Prueba del usuario — 17/12/2026
+
+Las capturas del usuario muestran el flujo local 0.3.0 completo: ficha ficticia guardada cifrada en el panel, importación temporal en la extensión, apertura del formulario de práctica, reconocimiento de los tres campos y confirmación de los tres valores rellenados. No se envió ningún formulario ni se comprobó disponibilidad real. La versión 0.4.0 incorpora búsqueda local de fichas, resultados ficticios, enlace de una observación al expediente y aviso sonoro opcional; esta versión está pendiente de verificación visual y acústica en el navegador del usuario.
