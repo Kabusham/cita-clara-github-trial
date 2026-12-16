@@ -8,11 +8,14 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
   const stop=(state)=>({state,fields:[]});
   if(/request rejected|access denied|unusual traffic|too many requests|demasiadas peticiones|acceso denegado|solicitud rechazada|\b429\b/.test(body))return stop("ACCESS_REJECTED");
   if(/captcha|verifica que eres humano|comprueba que eres humano|verify you are human/.test(body)||[...doc.querySelectorAll('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],input[name*="captcha" i]')].some(visible))return stop("NEEDS_ACTION");
+  if(/se ha producido un error en el sistema|error interno del servidor|servicio temporalmente no disponible/.test(body))return stop("ERROR_TECNICO");
   if(/no (?:hay|existen) citas disponibles|no hay citas en este momento|no hay citas para el tramite/.test(body))return stop("NO_SLOTS");
   const candidates=[...doc.querySelectorAll('select,input[type="text"],input[type="tel"],input[type="email"],input:not([type])')].filter(e=>visible(e)&&!e.disabled&&!e.readOnly);
   const fields=candidates.flatMap((e,index)=>{
-    const label=[...(e.labels||[])].map(x=>x.innerText).join(" ").trim()||e.getAttribute("aria-label")||"";
-    const hint=normalize(label+" "+e.name+" "+e.id);
+    const ariaRefs=(e.getAttribute("aria-labelledby")||"").split(/\s+/).filter(Boolean).map(id=>doc.getElementById?.(id)?.innerText||"").join(" ").trim();
+    const label=[...(e.labels||[])].map(x=>x.innerText).join(" ").trim()||e.getAttribute("aria-label")||ariaRefs||e.getAttribute("title")||e.getAttribute("placeholder")||"";
+    const canonical=s=>normalize(s).replace(/\bn\s*\.?\s*i\s*\.?\s*e\b\.?/g,"nie").replace(/\bn\s*\.?\s*i\s*\.?\s*f\b\.?/g,"nif").replace(/\bd\s*\.?\s*n\s*\.?\s*i\b\.?/g,"dni");
+    const hint=canonical(label+" "+e.name+" "+e.id);
     if(!label||/captcha|password|contrasena|codigo|pin|verifica|confirmacion|token/.test(hint))return [];
     if(e.tagName==="SELECT"){
       if(!/provincia|oficina|tramite|nacionalidad|pais|tipo.*documento|tipo.*identificacion/.test(hint))return [];
