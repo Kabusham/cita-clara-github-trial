@@ -9,7 +9,7 @@ let records=fixtures.map(([id,province,procedure])=>({id,province,procedure,stat
 let logs=[];
 const today=()=>{const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Madrid",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());return ["year","month","day"].map(type=>parts.find(p=>p.type===type).value).join("-")};
 const assets={"/":["index.html","text/html; charset=utf-8"],"/app.js":["app.js","text/javascript; charset=utf-8"],"/style.css":["style.css","text/css; charset=utf-8"]};
-function send(res,status,value,type="application/json; charset=utf-8"){res.writeHead(status,{"Content-Type":type,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'","Referrer-Policy":"no-referrer"});res.end(type.startsWith("application/json")?JSON.stringify(value):value)}
+function send(res,status,value,type="application/json; charset=utf-8"){res.writeHead(status,{"Content-Type":type,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'","Referrer-Policy":"same-origin"});res.end(type.startsWith("application/json")?JSON.stringify(value):value)}
 function snapshot(){return {mode:"SIMULATION_ONLY",today:today(),records,logs}}
 async function readJson(req){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>4096)throw Error("TOO_LARGE");chunks.push(chunk)}return JSON.parse(Buffer.concat(chunks).toString("utf8"))}
 const server=http.createServer(async(req,res)=>{
@@ -20,7 +20,9 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET"&&Object.hasOwn(assets,req.url)){const [name,type]=assets[req.url];return send(res,200,await readFile(new URL(name,import.meta.url)),type)}
     if(req.method==="GET"&&req.url==="/api/session")return send(res,200,{token,...snapshot()});
     if(req.method!=="POST"||req.url!=="/api/action")return send(res,404,{error:"NOT_FOUND"});
-    if(req.headers.origin!==origin||req.headers["x-cita-token"]!==token||req.headers["content-type"]!=="application/json")return send(res,403,{error:"FORBIDDEN"});
+    if(req.headers.origin!==origin)return send(res,403,{error:"INVALID_ORIGIN"});
+    if(req.headers["x-cita-token"]!==token)return send(res,403,{error:"SESSION_EXPIRED"});
+    if(req.headers["content-type"]?.split(";")[0].trim().toLowerCase()!=="application/json")return send(res,415,{error:"INVALID_CONTENT_TYPE"});
     const action=await readJson(req);
     if(!action||typeof action!=="object"||Array.isArray(action))return send(res,400,{error:"INVALID_ACTION"});
     const index=records.findIndex(r=>r.id===action.id);
