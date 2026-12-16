@@ -14,6 +14,15 @@ test("local browser-style HTTP session and actions", async t=>{
   const page=await fetch(base);
   assert.equal(page.status,200);
   assert.equal(page.headers.get("referrer-policy"),"same-origin");
+  const panel=await fetch(base+"/panel/");
+  assert.equal(panel.status,200);
+  assert.match(await panel.text(),/prepared-profile/);
+  assert.equal((await fetch(base+"/panel/app.js")).status,200);
+  const directory=await (await fetch(base+"/panel/oficinas-extranjeria.json")).json();
+  assert.ok(directory.provinces.length);
+  const demo=await fetch(base+"/demo-form");
+  assert.match(await demo.text(),/DEMO LOCAL SIN ENVÍO/);
+  assert.equal((await fetch(base+"/panel/../server.mjs")).status,404);
   const session=await (await fetch(base+"/api/session")).json();
   const payload={id:"DEMO-001",type:"test",scenario:"available",criteria:{from:session.today,to:"9999-12-31",preference:"earliest",period:"any"}};
   const post=(origin,token=session.token)=>fetch(base+"/api/action",{method:"POST",headers:{Origin:origin,"X-Cita-Token":token,"Content-Type":"application/json","Sec-Fetch-Site":"same-origin"},body:JSON.stringify(payload)});

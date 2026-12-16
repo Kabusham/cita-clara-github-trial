@@ -10,6 +10,7 @@
 <body>
   <header class="top"><a class="brand" href="#"><span class="logo">C</span><span>Cita Clara<small>PRUEBA GRATUITA</small></span></a><span class="pill">GitHub · sin coste</span></header>
   <main>
+    <div id="local-test-notice" class="notice" hidden><strong>Laboratorio local: usa únicamente datos ficticios.</strong> Esta copia no contiene los expedientes de la web publicada. <a href="/demo-form" target="_blank" rel="noopener">Abrir formulario de prueba</a></div>
     <section id="welcome" class="welcome card">
       <div class="eyebrow">ESPACIO LOCAL</div><h1>Seguimiento de citas de extranjería</h1>
       <p>Esta prueba guarda los datos del cliente cifrados en este navegador. La solicitud de búsqueda que se envía a GitHub solo contiene provincia, localidad, oficina y trámite.</p>
@@ -25,11 +26,13 @@
         <section class="card"><h2>Nueva solicitud</h2>
           <form id="request-form">
             <h3>Datos privados del cliente</h3>
+            <button type="button" class="secondary small" id="demo-record" hidden>Completar ejemplo ficticio / تعبئة مثال تجريبي</button>
             <p class="muted">Estos datos se guardan cifrados solo en este navegador. No se incluyen en la solicitud pública de búsqueda de GitHub.</p>
             <div class="grid">
               <label class="wide">Nombre y apellidos *<input id="client-name" maxlength="150" autocomplete="name" required></label>
               <label>Tipo de documento *<select id="document-type" required><option value="">Selecciona el tipo</option><option value="DNI">DNI</option><option value="NIE">NIE</option><option value="Pasaporte">Pasaporte</option><option value="Otro">Otro documento</option></select></label>
               <label>Número de documento *<input id="document-number" maxlength="40" autocomplete="off" required></label>
+              <label>Nacionalidad (nombre del país)<input id="client-nationality" maxlength="100" autocomplete="off" placeholder="Ej.: Marruecos"></label>
               <label>Teléfono de contacto *<input id="client-phone" type="tel" maxlength="40" autocomplete="tel" required></label>
               <label>Correo electrónico (contacto, sin alertas activas)<input id="client-email" type="email" maxlength="254" autocomplete="email"></label>
               <label class="wide">Referencia local<input id="client" maxlength="100" placeholder="Ej.: Cliente 001"></label>
@@ -47,7 +50,7 @@
           </form>
           <div id="result" class="result" role="status" aria-live="polite" hidden></div>
         </section>
-        <section class="card"><div class="row"><h2>Historial local</h2><button id="lock" class="secondary small">Cerrar espacio</button></div><div id="history" class="history"><p class="muted">No hay solicitudes guardadas.</p></div></section>
+        <section class="card"><div class="row"><h2>Historial local</h2><button id="lock" class="secondary small">Cerrar espacio</button></div><section id="prepared-profile" class="result" hidden aria-live="polite"><h3>Ficha para Cita Clara / بطاقة العميل</h3><p>Comprueba los datos y abre la extensión en esta misma pestaña. Pulsa «Importar ficha del panel». No se envían al portal todavía.</p><dl><dt>NIE</dt><dd id="prepared-nie"></dd><dt>Nombre</dt><dd id="prepared-name"></dd><dt>Nacionalidad</dt><dd id="prepared-nationality"></dd></dl><button id="clear-profile" class="secondary small" type="button">Cerrar ficha</button></section><div id="history" class="history"><p class="muted">No hay solicitudes guardadas.</p></div></section>
       </div>
       <footer>Directorio de oficinas: <span id="directory-date">cargando…</span>. Las oficinas y trámites del directorio no confirman que haya citas disponibles.</footer>
     </section>

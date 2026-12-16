@@ -1,7 +1,8 @@
 function portalAction(command={mode:"inspect"}, env=globalThis){
   const doc=env.document, loc=env.location;
   const hosts=["icp.administracionelectronica.gob.es","citaprevia.administracionelectronica.gob.es"];
-  if(loc.protocol!=="https:"||!hosts.includes(loc.hostname)||!/^\/icpplus(?:\/|$)/i.test(loc.pathname))return {state:"WRONG_PAGE",fields:[]};
+  const demo=loc.origin==="http://127.0.0.1:8765"&&loc.pathname==="/demo-form"&&doc.getElementById?.("cita-clara-offline-demo")?.textContent==="DEMO LOCAL SIN ENVÍO";
+  if(!demo&&(loc.protocol!=="https:"||!hosts.includes(loc.hostname)||!/^\/icpplus(?:\/|$)/i.test(loc.pathname)))return {state:"WRONG_PAGE",fields:[]};
   const normalize=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
   const canonical=s=>normalize(s).replace(/\bn\s*\.?\s*i\s*\.?\s*e\b\.?/g,"nie").replace(/\bn\s*\.?\s*i\s*\.?\s*f\b\.?/g,"nif").replace(/\bd\s*\.?\s*n\s*\.?\s*i\b\.?/g,"dni");
   const body=normalize(doc.body?.innerText);
@@ -39,7 +40,7 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
     ?Object.fromEntries(roles.map((role,i)=>[role,matches[i][0]])):null;
   if(command.mode==="inspect"){
     const state=fields.length?"FORM_READY":normalize(doc.title)==="opciones de la cita"?"MANUAL_OPTIONS":"REVIEW_MANUALLY";
-    return {state,fields,batch};
+    return {state,fields,batch,demo};
   }
   function prepare(entry,expected){
     const field=fields.find(f=>f.index===entry?.index&&f.label===entry.label&&f.kind===entry.kind);

@@ -26,7 +26,7 @@ class SiteTests(unittest.TestCase):
     def setUpClass(cls):
         cls.pw = sync_playwright().start()
         try:
-            cls.browser = cls.pw.chromium.launch(headless=True)
+            cls.browser = cls.pw.chromium.launch(headless=True, executable_path=os.getenv("CHROMIUM_PATH") or None)
         except Exception:
             cls.pw.stop()
             if os.getenv("CI"):
@@ -119,3 +119,23 @@ class SiteTests(unittest.TestCase):
         expect(self.page.locator("#client-name")).to_have_value("Persona Ficticia Prueba")
         expect(self.page.locator(".history-item")).to_have_count(0)
         expect(self.page.locator('button[type="submit"]')).to_be_enabled()
+
+    def test_prepared_profile_is_explicit_and_never_part_of_public_issue(self):
+        self.fill_client()
+        self.page.locator("#document-type").select_option("NIE")
+        self.page.locator("#document-number").fill("DEMO-NIE")
+        self.page.locator("#client-nationality").fill("Marruecos")
+        self.page.locator('button[type="submit"]').click()
+        expect(self.page.locator("[data-prepare]")).to_be_visible()
+        expect(self.page.locator("#prepared-profile")).to_be_hidden()
+        self.page.locator("[data-prepare]").click()
+        expect(self.page.locator("#prepared-profile")).to_be_visible()
+        expect(self.page.locator("#prepared-nie")).to_have_text("DEMO-NIE")
+        expect(self.page.locator("#prepared-nationality")).to_have_text("Marruecos")
+        link=self.page.locator("#history a").get_attribute("href")
+        self.assertNotIn("DEMO-NIE",unquote(link))
+        self.assertNotIn("Marruecos",unquote(link))
+        self.assertNotIn("Marruecos",self.page.evaluate("localStorage.getItem('cita-clara-vault-v1')"))
+        self.page.locator("#lock").click()
+        expect(self.page.locator("#prepared-profile")).to_be_hidden()
+        expect(self.page.locator("#prepared-nie")).to_have_text("")

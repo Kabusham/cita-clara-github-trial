@@ -31,6 +31,29 @@ async function run(command,expectedTab,expectedDocument){
   const [execution]=await chrome.scripting.executeScript({target,func:portalAction,args:[command]});
   return {result:execution.result,tabId:tab.id,documentId:execution.documentId};
 }
+const PROFILE_KEY="citaClaraPendingProfile";
+const profileStatus=s=>$("profile-status").textContent=s;
+async function pendingProfile(){
+  const entry=(await chrome.storage.session.get(PROFILE_KEY))[PROFILE_KEY];
+  if(entry&&!isFreshProfile(entry)){await chrome.storage.session.remove(PROFILE_KEY);return null}
+  return entry||null;
+}
+$("import-profile").addEventListener("click",()=>action(async()=>{
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+  if(!tab?.id)return;
+  await chrome.storage.session.remove(PROFILE_KEY);
+  clear();
+  const [execution]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:readPreparedProfile});
+  const result=execution.result;
+  if(result.state!=="PROFILE_READY"){profileStatus("Abre el panel y prepara una ficha NIE primero. افتح بطاقة العميل أولاً");return}
+  clear();
+  await chrome.storage.session.set({[PROFILE_KEY]:{at:Date.now(),profile:result.profile}});
+  profileStatus("Ficha importada. Cambia a la pestaña del formulario y pulsa Inspeccionar página. Caduca en 5 minutos.");
+}));
+$("discard-profile").addEventListener("click",()=>action(async()=>{
+  await chrome.storage.session.remove(PROFILE_KEY);clear();profileStatus("Ficha eliminada.");
+}));
+pendingProfile().then(entry=>{if(entry)profileStatus("Ficha temporal lista. Inspecciona el formulario.")}).catch(()=>profileStatus("No se pudo leer la ficha temporal."));
 function option(parent,value,text){const o=document.createElement("option");o.value=String(value);o.textContent=text;parent.append(o)}
 function showField(){
   const f=fields[Number($("field").value)];
@@ -42,7 +65,7 @@ function commandFor(f){return {index:f.index,label:f.label,kind:f.kind}}
 async function action(fn){
   if(busy)return;
   busy=true;
-  const ids=["open","inspect","fill","fill-batch"];
+  const ids=["open","inspect","fill","fill-batch","import-profile","discard-profile"];
   ids.forEach(id=>$(id).disabled=true);
   try{await fn()}
   catch{clear();status("No se pudo acceder a esta página. Inspecciona de nuevo el portal oficial.")}
@@ -61,6 +84,16 @@ $("inspect").addEventListener("click",()=>action(async()=>{
     option($("batch-nationality"),"","Selecciona nacionalidad");
     batch.nationality.options.forEach((o,i)=>option($("batch-nationality"),i,o.label));
     $("batch").hidden=false;
+    const entry=await pendingProfile();
+    if(entry){
+      const p=entry.profile;
+      await chrome.storage.session.remove(PROFILE_KEY);
+      if(!canUseProfile(p,result.demo)){profileStatus("La ficha no corresponde a este entorno. Usa las fichas del panel local solo en el formulario de prueba.");return}
+      $("batch-nie").value=p.nie;$("batch-name").value=p.name;
+      const i=findNationality(batch.nationality.options,p.nationality);
+      if(i>=0)$("batch-nationality").value=String(i);
+      profileStatus(i>=0?"Ficha cargada. Revisa los tres datos y confirma.":"Ficha cargada. Selecciona la nacionalidad manualmente.");
+    }
   }
 }));
 $("field").addEventListener("change",showField);

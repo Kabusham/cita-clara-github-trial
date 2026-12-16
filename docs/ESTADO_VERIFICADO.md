@@ -38,3 +38,7 @@ Se necesita obtener acceso normal al formulario oficial y comprobar una combinac
 oficina y trámite de principio a fin antes de habilitarla. Si se requieren datos personales
 en el servidor, debe añadirse un canal privado autenticado; nunca deben publicarse en Issues,
 el repositorio, los registros de ejecución o los artefactos públicos.
+
+## Prueba del usuario — 16/12/2026
+
+Una captura del usuario muestra la extensión 0.2.0 con el estado «Tres campos rellenados» y el NIE, nombre y nacionalidad presentes en el formulario de ICP+. Esto verifica visualmente la carga conjunta de campos, no el envío, la aceptación de los datos por el portal, la disponibilidad ni una reserva. La rama de desarrollo añade un circuito local de prueba de transferencia de ficha. No se ha desplegado en producción.

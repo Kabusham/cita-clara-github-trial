@@ -28,3 +28,7 @@ Escucha solo en 127.0.0.1, valida Host y Origin, exige un token aleatorio en las
 `node --test local-engine/engine.test.mjs`
 
 Pendiente: prueba de arranque real en Node.js y navegador; prueba manual de la extensión 0.1 en ICP+; verificación de las etiquetas y resultados oficiales; integración segura entre extensión y motor, y notificaciones. No habilitar búsquedas automáticas ni declarar una reserva confirmada. La rama principal no cambia.
+
+## Prueba de conexión con la extensión 0.3.0
+
+La página principal enlaza a `/panel/`, copia local del panel con almacén cifrado en el navegador (usar exclusivamente datos ficticios), y a `/demo-form`, formulario de práctica sin envío. Pulsa «Completar ejemplo ficticio» después de abrir el panel. El almacenamiento del panel de práctica es independiente del de la web publicada. Instala la nueva versión de la extensión desde la misma descarga. El motor y los escenarios de simulación no conectan al portal oficial.

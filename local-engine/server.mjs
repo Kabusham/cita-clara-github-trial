@@ -8,8 +8,8 @@ const fixtures=[["DEMO-001","Zaragoza","Toma de huellas"],["DEMO-002","Madrid","
 let records=fixtures.map(([id,province,procedure])=>({id,province,procedure,state:"READY",archived:false,slots:[]}));
 let logs=[];
 const today=()=>{const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Madrid",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());return ["year","month","day"].map(type=>parts.find(p=>p.type===type).value).join("-")};
-const assets={"/":["index.html","text/html; charset=utf-8"],"/app.js":["app.js","text/javascript; charset=utf-8"],"/style.css":["style.css","text/css; charset=utf-8"]};
-function send(res,status,value,type="application/json; charset=utf-8"){res.writeHead(status,{"Content-Type":type,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'","Referrer-Policy":"same-origin"});res.end(type.startsWith("application/json")?JSON.stringify(value):value)}
+const assets={"/":["index.html","text/html; charset=utf-8"],"/app.js":["app.js","text/javascript; charset=utf-8"],"/style.css":["style.css","text/css; charset=utf-8"],"/panel/":["../site/index.html","text/html; charset=utf-8"],"/panel/index.html":["../site/index.html","text/html; charset=utf-8"],"/panel/app.js":["../site/app.js","text/javascript; charset=utf-8"],"/panel/styles.css":["../site/styles.css","text/css; charset=utf-8"],"/panel/oficinas-extranjeria.json":["../site/oficinas-extranjeria.json","application/json; charset=utf-8"],"/demo-form":["demo-form.html","text/html; charset=utf-8"]};
+function send(res,status,value,type="application/json; charset=utf-8",raw=false){res.writeHead(status,{"Content-Type":type,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'","Referrer-Policy":"same-origin"});res.end(!raw&&type.startsWith("application/json")?JSON.stringify(value):value)}
 function snapshot(){return {mode:"SIMULATION_ONLY",today:today(),records,logs}}
 async function readJson(req){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>4096)throw Error("TOO_LARGE");chunks.push(chunk)}return JSON.parse(Buffer.concat(chunks).toString("utf8"))}
 const server=http.createServer(async(req,res)=>{
@@ -17,7 +17,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.headers.host!==HOST+":"+PORT)return send(res,403,{error:"INVALID_HOST"});
     if(req.headers.origin&&req.headers.origin!==origin)return send(res,403,{error:"INVALID_ORIGIN"});
     if(req.headers["sec-fetch-site"]==="cross-site")return send(res,403,{error:"CROSS_SITE"});
-    if(req.method==="GET"&&Object.hasOwn(assets,req.url)){const [name,type]=assets[req.url];return send(res,200,await readFile(new URL(name,import.meta.url)),type)}
+    if(req.method==="GET"&&Object.hasOwn(assets,req.url)){const [name,type]=assets[req.url];return send(res,200,await readFile(new URL(name,import.meta.url)),type,true)}
     if(req.method==="GET"&&req.url==="/api/session")return send(res,200,{token,...snapshot()});
     if(req.method!=="POST"||req.url!=="/api/action")return send(res,404,{error:"NOT_FOUND"});
     if(req.headers.origin!==origin)return send(res,403,{error:"INVALID_ORIGIN"});
