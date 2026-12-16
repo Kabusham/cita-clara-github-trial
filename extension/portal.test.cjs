@@ -40,3 +40,66 @@ test("fills explicitly selected dotted NIE field without submitting",()=>{
   assert.equal(portalAction({mode:"fill",index:0,label:"N.I.E. Campo obligatorio",kind:"text",value:"DEMO"},env).state,"FIELD_FILLED");
   assert.equal(f.value,"DEMO");
 });
+function applicant(){
+  const form={};
+  const nie=textField("N.I.E. Campo obligatorio"),name=textField("Nombre y apellidos Campo obligatorio"),nationality={...select(),labels:[{innerText:"País de nacionalidad"}],name:"nacionalidad",id:"nationality",options:[{text:"Seleccionar",value:""},{text:"Palestina",value:"demo"}]};
+  for(const field of [nie,name,nationality])field.form=form;
+  const env=fake("",[nie,name,nationality]);
+  const {batch}=portalAction({mode:"inspect"},env);
+  const cmd={mode:"fill_batch",confirmed:true,entries:{nie:{...batch.nie,value:"DEMO-NIE"},name:{...batch.name,value:"Persona de prueba"},nationality:{...batch.nationality,optionIndex:1,optionLabel:"Palestina"}}};
+  return {env,cmd,nie,name,nationality};
+}
+test("batch recognizes and fills all three fields only on explicit request",()=>{
+  const {env,cmd,nie,name,nationality}=applicant();
+  let events=0;
+  [nie,name,nationality].forEach(e=>e.dispatchEvent=()=>events++);
+  const result=portalAction(cmd,env);
+  assert.equal(result.state,"BATCH_FILLED");
+  assert.deepEqual([nie.value,name.value,nationality.selectedIndex],["DEMO-NIE","Persona de prueba",1]);
+  assert.equal(events,6);
+  assert.ok(!JSON.stringify(result).includes("Persona de prueba"));
+});
+test("batch rejects missing consent and incomplete values before writing",()=>{
+  const {env,cmd,nie,name,nationality}=applicant();
+  assert.equal(portalAction({...cmd,confirmed:false},env).state,"INVALID_ACTION");
+  cmd.entries.name.value=" ";
+  assert.equal(portalAction(cmd,env).state,"INVALID_ACTION");
+  assert.deepEqual([nie.value,name.value,nationality.selectedIndex],[undefined,undefined,undefined]);
+});
+test("stale nationality makes no changes",()=>{
+  const {env,cmd,nie,name,nationality}=applicant();
+  nationality.options[1].text="Otro país";
+  assert.equal(portalAction(cmd,env).state,"FORM_CHANGED");
+  assert.deepEqual([nie.value,name.value,nationality.selectedIndex],[undefined,undefined,undefined]);
+});
+test("duplicate applicant roles and distinct forms disable batch",()=>{
+  const {nie,name,nationality}=applicant();
+  const extra=textField("NIE");extra.form=nie.form;
+  assert.equal(portalAction({mode:"inspect"},fake("",[nie,name,nationality,extra])).batch,null);
+  name.form={};
+  assert.equal(portalAction({mode:"inspect"},fake("",[nie,name,nationality])).batch,null);
+  for(const field of [nie,name,nationality])field.form=null;
+  assert.equal(portalAction({mode:"inspect"},fake("",[nie,name,nationality])).batch,null);
+});
+test("stops batch on verification or explicit portal error",()=>{
+  const {env,cmd,nie,name,nationality}=applicant();
+  env.document.body.innerText="CAPTCHA";
+  assert.equal(portalAction(cmd,env).state,"NEEDS_ACTION");
+  env.document.body.innerText="Se ha producido un error en el sistema";
+  assert.equal(portalAction(cmd,env).state,"ERROR_TECNICO");
+  assert.deepEqual([nie.value,name.value,nationality.selectedIndex],[undefined,undefined,undefined]);
+});
+test("reports partial review if a page event clears a value",()=>{
+  const {env,cmd,nie,name}=applicant();
+  nie.dispatchEvent=()=>{name.value=""};
+  assert.equal(portalAction(cmd,env).state,"PARTIAL_REVIEW");
+});
+test("recognizes manual appointment options without inferring availability",()=>{
+  const env=fake("Solicitar Cita");
+  env.document.title="Opciones de la cita";
+  assert.equal(portalAction({mode:"inspect"},env).state,"MANUAL_OPTIONS");
+  env.document.body.innerText="No hay citas disponibles";
+  assert.equal(portalAction({mode:"inspect"},env).state,"NO_SLOTS");
+  env.document.body.innerText="Se ha producido un error en el sistema";
+  assert.equal(portalAction({mode:"inspect"},env).state,"ERROR_TECNICO");
+});

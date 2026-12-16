@@ -3,6 +3,7 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
   const hosts=["icp.administracionelectronica.gob.es","citaprevia.administracionelectronica.gob.es"];
   if(loc.protocol!=="https:"||!hosts.includes(loc.hostname)||!/^\/icpplus(?:\/|$)/i.test(loc.pathname))return {state:"WRONG_PAGE",fields:[]};
   const normalize=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+  const canonical=s=>normalize(s).replace(/\bn\s*\.?\s*i\s*\.?\s*e\b\.?/g,"nie").replace(/\bn\s*\.?\s*i\s*\.?\s*f\b\.?/g,"nif").replace(/\bd\s*\.?\s*n\s*\.?\s*i\b\.?/g,"dni");
   const body=normalize(doc.body?.innerText);
   const visible=e=>!!(e&&!e.hidden&&e.getClientRects().length&&env.getComputedStyle(e).visibility==="visible");
   const stop=(state)=>({state,fields:[]});
@@ -14,7 +15,6 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
   const fields=candidates.flatMap((e,index)=>{
     const ariaRefs=(e.getAttribute("aria-labelledby")||"").split(/\s+/).filter(Boolean).map(id=>doc.getElementById?.(id)?.innerText||"").join(" ").trim();
     const label=[...(e.labels||[])].map(x=>x.innerText).join(" ").trim()||e.getAttribute("aria-label")||ariaRefs||e.getAttribute("title")||e.getAttribute("placeholder")||"";
-    const canonical=s=>normalize(s).replace(/\bn\s*\.?\s*i\s*\.?\s*e\b\.?/g,"nie").replace(/\bn\s*\.?\s*i\s*\.?\s*f\b\.?/g,"nif").replace(/\bd\s*\.?\s*n\s*\.?\s*i\b\.?/g,"dni");
     const hint=canonical(label+" "+e.name+" "+e.id);
     if(!label||/captcha|password|contrasena|codigo|pin|verifica|confirmacion|token/.test(hint))return [];
     if(e.tagName==="SELECT"){
@@ -25,21 +25,64 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
     if(!/nombre|apellido|pasaporte|documento|identidad|\bnie\b|\bnif\b|\bdni\b|telefono|correo|email/.test(hint))return [];
     return [{index,label,kind:"text"}];
   });
-  if(command.mode==="inspect")return {state:fields.length?"FORM_READY":"REVIEW_MANUALLY",fields};
-  if(command.mode!=="fill")return stop("INVALID_ACTION");
-  const field=fields.find(f=>f.index===command.index&&f.label===command.label&&f.kind===command.kind);
-  if(!field)return stop("FORM_CHANGED");
-  const el=candidates[field.index];
-  if(field.kind==="select"){
-    const option=field.options.find(o=>o.index===command.optionIndex&&o.label===command.optionLabel);
-    if(!option)return stop("FORM_CHANGED");
-    el.selectedIndex=option.index;
-  }else{
-    if(typeof command.value!=="string"||!command.value.trim()||command.value.length>200||/[\r\n]/.test(command.value))return stop("INVALID_ACTION");
-    el.value=command.value;
+  // The bulk form is enabled only for the three observed applicant labels, once each.
+  const roleOf=f=>{
+    const label=canonical(f.label).replace(/^[*\s]+/,"").replace(/\s*campo obligatorio\s*$/,"").trim();
+    if(f.kind==="text"&&/^nie\s*:?$/.test(label))return "nie";
+    if(f.kind==="text"&&/^nombre y apellidos\s*:?$/.test(label))return "name";
+    if(f.kind==="select"&&/^pais de nacionalidad\s*:?$/.test(label))return "nationality";
+    return null;
+  };
+  const roles=["nie","name","nationality"];
+  const matches=roles.map(role=>fields.filter(f=>roleOf(f)===role));
+  const batch=matches.every(m=>m.length===1&&candidates[m[0].index].form)&&new Set(matches.map(m=>candidates[m[0].index].form)).size===1
+    ?Object.fromEntries(roles.map((role,i)=>[role,matches[i][0]])):null;
+  if(command.mode==="inspect"){
+    const state=fields.length?"FORM_READY":normalize(doc.title)==="opciones de la cita"?"MANUAL_OPTIONS":"REVIEW_MANUALLY";
+    return {state,fields,batch};
   }
-  el.dispatchEvent(new env.Event("input",{bubbles:true}));
-  el.dispatchEvent(new env.Event("change",{bubbles:true}));
-  return {state:"FIELD_FILLED",fields:[]};
+  function prepare(entry,expected){
+    const field=fields.find(f=>f.index===entry?.index&&f.label===entry.label&&f.kind===entry.kind);
+    if(!field||(expected&&field!==expected))return {error:"FORM_CHANGED"};
+    const el=candidates[field.index];
+    if(field.kind==="select"){
+      const option=field.options.find(o=>o.index===entry.optionIndex&&o.label===entry.optionLabel);
+      if(!option)return {error:"FORM_CHANGED"};
+      return {el,selectedIndex:option.index};
+    }
+    const value=entry.value;
+    if(typeof value!=="string"||!value.trim()||value.length>200||/[\r\n]/.test(value)||(Number.isInteger(el.maxLength)&&el.maxLength>=0&&value.length>el.maxLength))return {error:"INVALID_ACTION"};
+    return {el,value};
+  }
+  const assign=p=>{if("selectedIndex" in p)p.el.selectedIndex=p.selectedIndex;else p.el.value=p.value;};
+  const notify=p=>{p.el.dispatchEvent(new env.Event("input",{bubbles:true}));p.el.dispatchEvent(new env.Event("change",{bubbles:true}));};
+  const matchesValue=p=>"selectedIndex" in p?p.el.selectedIndex===p.selectedIndex:p.el.value===p.value;
+  const stillEditable=p=>p.el.isConnected!==false&&visible(p.el)&&!p.el.disabled&&!p.el.readOnly;
+  if(command.mode==="fill_batch"){
+    if(!batch)return stop("FORM_CHANGED");
+    if(command.confirmed!==true||!command.entries||typeof command.entries!=="object"||Object.keys(command.entries).length!==3||!roles.every(role=>Object.hasOwn(command.entries,role)))return stop("INVALID_ACTION");
+    // All fields and choices must validate before any write.
+    const planned=roles.map(role=>prepare(command.entries[role],batch[role]));
+    const rejected=planned.find(p=>p.error);
+    if(rejected)return stop(rejected.error);
+    if(!planned.every(stillEditable))return stop("FORM_CHANGED");
+    try{
+      for(const p of planned)assign(p);
+      if(!planned.every(matchesValue))return stop("PARTIAL_REVIEW");
+      for(const p of planned){
+        if(!planned.every(stillEditable))return stop("PARTIAL_REVIEW");
+        notify(p);
+      }
+      return stop(planned.every(p=>stillEditable(p)&&matchesValue(p))?"BATCH_FILLED":"PARTIAL_REVIEW");
+    }catch{return stop("PARTIAL_REVIEW")}
+  }
+  if(command.mode!=="fill")return stop("INVALID_ACTION");
+  const planned=prepare(command);
+  if(planned.error)return stop(planned.error);
+  try{
+    assign(planned);
+    notify(planned);
+    return stop(stillEditable(planned)&&matchesValue(planned)?"FIELD_FILLED":"PARTIAL_REVIEW");
+  }catch{return stop("PARTIAL_REVIEW")}
 }
 if(typeof module!=='undefined')module.exports={portalAction};

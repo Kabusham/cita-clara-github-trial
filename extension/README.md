@@ -1,4 +1,4 @@
-# Cita Clara 2.0 — extensión local 0.1
+# Cita Clara 2.0 — extensión local 0.2.0
 
 Primera fase, independiente del monitor en GitHub. No modifica la web ni el almacén cifrado existente.
 
@@ -10,17 +10,18 @@ Primera fase, independiente del monitor en GitHub. No modifica la web ni el alma
 4. Selecciona la carpeta `extension`, no la raíz del repositorio.
 5. Abre el icono Cita Clara y pulsa Abrir portal oficial.
 6. Navega normalmente. Pulsa Inspeccionar página, selecciona un campo reconocido y rellénalo explícitamente. Revisa cada valor en la página y continúa manualmente.
-7. Si hay una verificación o rechazo, la extensión no rellena campos. Si el formulario no se reconoce, continúa manualmente.
+7. En el formulario del solicitante, si se reconocen exactamente NIE, nombre y nacionalidad en el mismo formulario, aparece una opción para rellenar los tres juntos. Revisa los datos, marca la confirmación y pulsa Rellenar los 3 campos. Comprueba el formulario oficial y continúa tú.
+8. Si hay una verificación o rechazo, la extensión no rellena campos. Si el formulario no se reconoce, continúa manualmente.
 
 ## Alcance y privacidad
 
 - Manifest V3; permisos activeTab y scripting únicamente. Sin permisos permanentes sobre sitios, sin ejecución en segundo plano, sin proxy, sin almacenamiento ni red propia.
 - Solo opera por acción explícita en HTTPS ICP+ de los dos hosts autorizados. No pulsa botones, no envía formularios, no consulta en bucle y no reserva.
-- Los datos introducidos solo se usan para rellenar el campo elegido y se borran de la interfaz tras la acción. No se sincronizan con GitHub, Telegram ni la web existente.
-- NO_SLOTS requiere una frase explícita de ausencia de citas; toda página desconocida queda REVIEW_MANUALLY. No hay estado de reserva confirmada.
-- Los campos dependen de etiquetas reales del portal; no se ha verificado el DOM de producción. No usar con datos reales hasta probar con una navegación normal y revisar la extensión. No enviar datos de terceros sin autorización.
+- Los datos introducidos solo se usan para rellenar el campo o los tres campos elegidos y se borran de la interfaz tras la acción. No se sincronizan con GitHub, Telegram ni la web existente.
+- NO_SLOTS requiere una frase explícita de ausencia de citas; la pantalla «Opciones de la cita» se identifica como MANUAL_OPTIONS si no hay campos ni resultado explícito; toda página desconocida queda REVIEW_MANUALLY. No hay estado de reserva confirmada.
+- Los campos dependen de etiquetas reales del portal. En la versión 0.1.1 las capturas del usuario mostraron detección de provincia, oficina, NIE, nombre, nacionalidad y NO_SLOTS; no se ha verificado el DOM de producción directamente ni la nueva función de tres campos en el sitio real. Prueba con datos ficticios sin enviar el formulario antes de usarla con datos reales. No enviar datos de terceros sin autorización.
 - No se ha implementado integración móvil, notificaciones ni búsqueda en segundo plano; deben quedar desactivadas hasta comprobar acceso y requisitos del servicio.
 
 ## Pruebas
 
-`node --test extension/portal.test.cjs` desde la raíz. Pruebas sintéticas, no tráfico al portal. La comprobación de instalación y compatibilidad real sigue pendiente.
+`node --test extension/portal.test.cjs` desde la raíz. Pruebas sintéticas, no tráfico al portal. La comprobación de instalación y compatibilidad real de la versión 0.2.0 sigue pendiente.
