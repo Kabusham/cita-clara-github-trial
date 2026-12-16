@@ -9,6 +9,9 @@ let records=fixtures.map(([id,province,procedure])=>({id,province,procedure,stat
 let logs=[];
 const today=()=>{const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Madrid",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());return ["year","month","day"].map(type=>parts.find(p=>p.type===type).value).join("-")};
 const assets={"/":["index.html","text/html; charset=utf-8"],"/app.js":["app.js","text/javascript; charset=utf-8"],"/style.css":["style.css","text/css; charset=utf-8"],"/panel/":["../site/index.html","text/html; charset=utf-8"],"/panel/index.html":["../site/index.html","text/html; charset=utf-8"],"/panel/app.js":["../site/app.js","text/javascript; charset=utf-8"],"/panel/observations.mjs":["../site/observations.mjs","text/javascript; charset=utf-8"],"/panel/styles.css":["../site/styles.css","text/css; charset=utf-8"],"/panel/oficinas-extranjeria.json":["../site/oficinas-extranjeria.json","application/json; charset=utf-8"],"/demo-form":["demo-form.html","text/html; charset=utf-8"]};
+// Exact allow-listed real panel assets. Same server, separate browser vault,
+ // no applicant data or observations accepted by any server endpoint.
+for(const [route,value] of Object.entries(assets))if(route.startsWith("/panel/"))assets[route.replace("/panel/","/real-panel/")]=value;
 const demoResults={
   "/demo-result/available":["DEMO_SLOTS_FOUND","Citas FICTICIAS disponibles","Ejemplo: una cita ficticia a las 09:30. No es una cita real ni reservable."],
   "/demo-result/empty":["DEMO_NO_SLOTS","No hay citas ficticias disponibles","Simulación de ausencia de citas."],

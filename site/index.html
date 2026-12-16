@@ -8,12 +8,13 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <header class="top"><a class="brand" href="#"><span class="logo">C</span><span>Cita Clara<small>PRUEBA GRATUITA</small></span></a><span class="pill">GitHub · sin coste</span></header>
+  <header class="top"><a class="brand" href="#"><span class="logo">C</span><span>Cita Clara<small id="brand-mode">PRUEBA GRATUITA</small></span></a><span class="pill" id="header-pill">GitHub · sin coste</span></header>
   <main>
     <div id="local-test-notice" class="notice" hidden><strong>Laboratorio local: usa únicamente datos ficticios.</strong> Esta copia no contiene los expedientes de la web publicada. <a href="/demo-form" target="_blank" rel="noopener">Abrir formulario de prueba</a></div>
+    <div id="real-notice" class="notice" hidden><strong>Panel real local / ملفات حقيقية.</strong> Independiente de la prueba. Solo comprobación manual en ICP+; sin reservas, sin búsqueda automática y sin publicación en GitHub. <a href="/panel/">Volver a la prueba ficticia</a></div>
     <section id="welcome" class="welcome card">
       <div class="eyebrow">ESPACIO LOCAL</div><h1>Seguimiento de citas de extranjería</h1>
-      <p>Esta prueba guarda los datos del cliente cifrados en este navegador. La solicitud de búsqueda que se envía a GitHub solo contiene provincia, localidad, oficina y trámite.</p>
+      <p id="welcome-text">Esta prueba guarda los datos del cliente cifrados en este navegador. La solicitud de búsqueda que se envía a GitHub solo contiene provincia, localidad, oficina y trámite.</p>
       <label>Clave local<input id="passphrase" type="password" minlength="10" autocomplete="current-password" placeholder="Crea una frase de al menos 10 caracteres"></label>
       <button id="unlock" class="primary">Crear o abrir el espacio</button>
       <p class="muted">No pierdas la clave: GitHub no puede recuperarla. Los datos personales se guardan solo en este navegador; no se comparten con otros dispositivos ni con el administrador del sitio.</p>
@@ -27,7 +28,7 @@
           <form id="request-form">
             <h3>Datos privados del cliente</h3>
             <button type="button" class="secondary small" id="demo-record" hidden>Completar ejemplo ficticio / تعبئة مثال تجريبي</button>
-            <p class="muted">Estos datos se guardan cifrados solo en este navegador. No se incluyen en la solicitud pública de búsqueda de GitHub.</p>
+            <p class="muted" id="privacy-copy">Estos datos se guardan cifrados solo en este navegador. No se incluyen en la solicitud pública de búsqueda de GitHub.</p>
             <div class="grid">
               <label class="wide">Nombre y apellidos *<input id="client-name" maxlength="150" autocomplete="name" required></label>
               <label>Tipo de documento *<select id="document-type" required><option value="">Selecciona el tipo</option><option value="DNI">DNI</option><option value="NIE">NIE</option><option value="Pasaporte">Pasaporte</option><option value="Otro">Otro documento</option></select></label>
@@ -46,11 +47,11 @@
               <label class="wide">Trámite *<select id="procedure" required disabled><option value="">Selecciona un trámite</option></select></label>
               <label>Desde<input id="from" type="date"></label><label>Hasta<input id="to" type="date"></label>
             </div>
-            <button class="primary" type="submit">Guardar y preparar búsqueda</button>
+            <button class="primary" type="submit" id="save-request">Guardar y preparar búsqueda</button>
           </form>
           <div id="result" class="result" role="status" aria-live="polite" hidden></div>
         </section>
-        <section class="card"><div class="row"><h2>Clientes e historial / العملاء</h2><button id="lock" class="secondary small">Cerrar espacio</button></div><label for="client-filter">Buscar cliente / البحث عن عميل<input id="client-filter" type="search" autocomplete="off" placeholder="Nombre, referencia o provincia"></label><p class="muted" id="record-count"></p><section id="result-inbox" class="result" hidden><h3>Resultado recibido (SIMULACIÓN)</h3><input id="incoming-result" type="hidden"><p id="received-preview" role="status" aria-live="polite"></p><button id="save-received" type="button" class="primary" hidden>Guardar resultado recibido / حفظ النتيجة</button> <button id="cancel-received" type="button" class="secondary small" hidden>Descartar</button></section><section id="prepared-profile" class="result" hidden aria-live="polite"><h3>Ficha para Cita Clara / بطاقة العميل</h3><p>Comprueba los datos y abre la extensión en esta misma pestaña. Pulsa «Importar ficha del panel». No se envían al portal todavía.</p><dl><dt>NIE</dt><dd id="prepared-nie"></dd><dt>Nombre</dt><dd id="prepared-name"></dd><dt>Nacionalidad</dt><dd id="prepared-nationality"></dd></dl><button id="clear-profile" class="secondary small" type="button">Cerrar ficha</button></section><div id="history" class="history"><p class="muted">No hay solicitudes guardadas.</p></div></section>
+        <section class="card"><div class="row"><h2>Clientes e historial / العملاء</h2><button id="lock" class="secondary small">Cerrar espacio</button></div><label for="client-filter">Buscar cliente / البحث عن عميل<input id="client-filter" type="search" autocomplete="off" placeholder="Nombre, referencia o provincia"></label><p class="muted" id="record-count"></p><section id="result-inbox" class="result" hidden><h3 id="inbox-title">Resultado recibido (SIMULACIÓN)</h3><input id="incoming-result" type="hidden"><p id="received-preview" role="status" aria-live="polite"></p><button id="save-received" type="button" class="primary" hidden>Guardar resultado recibido / حفظ النتيجة</button> <button id="cancel-received" type="button" class="secondary small" hidden>Descartar</button></section><section id="prepared-profile" class="result" hidden aria-live="polite"><h3>Ficha para Cita Clara / بطاقة العميل</h3><p>Comprueba los datos y abre la extensión en esta misma pestaña. Pulsa «Importar ficha del panel». No se envían al portal todavía.</p><dl><dt>NIE</dt><dd id="prepared-nie"></dd><dt>Nombre</dt><dd id="prepared-name"></dd><dt>Nacionalidad</dt><dd id="prepared-nationality"></dd></dl><button id="clear-profile" class="secondary small" type="button">Cerrar ficha</button></section><div id="history" class="history"><p class="muted">No hay solicitudes guardadas.</p></div></section>
       </div>
       <footer>Directorio de oficinas: <span id="directory-date">cargando…</span>. Las oficinas y trámites del directorio no confirman que haya citas disponibles.</footer>
     </section>

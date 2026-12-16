@@ -61,3 +61,28 @@ test("local profile carries opaque record id only when valid",()=>{
   env.location={origin:"https://kabusham.github.io",pathname:"/cita-clara-github-trial/"};
   assert.equal(readPreparedProfile(env).profile.recordId,undefined);
 });
+
+test("real observations require real local profile, same official host, same tab, consent and freshness",()=>{
+  const {createRealAttempt,buildRealObservation}=require("./observations.js");
+  const host="icp.administracionelectronica.gob.es",p={...profile,testOnly:false,realLocal:true};
+  const attempt=createRealAttempt(p,chosen,21,attemptId,host,100);
+  assert.equal(attempt.mode,"REAL");
+  assert.equal(createRealAttempt(profile,chosen,21,attemptId,host,100),null);
+  assert.equal(createRealAttempt({...p,realLocal:false},chosen,21,attemptId,host,100),null);
+  const result={state:"NO_SLOTS",official:true,demo:false,host};
+  assert.equal(buildRealObservation(attempt,result,21,true,101).state,"NO_SLOTS");
+  for(const [r,tab,yes,now] of [[result,22,true,101],[result,21,false,101],[result,21,true,900101],[{...result,demo:true},21,true,101],[{...result,official:false},21,true,101],[{...result,host:"example.com"},21,true,101],[{...result,state:"MANUAL_OPTIONS"},21,true,101]]){
+    assert.equal(buildRealObservation(attempt,r,tab,yes,now),null);
+  }
+});
+test("real staging is local-only, separates modes, checks pending inbox and strips data",()=>{
+  const {stageRealObservation}=require("./observations.js");
+  const input={value:"",dataset:{},dispatchEvent:()=>{input.dataset.accepted="yes"}};
+  const workspace={hidden:false};
+  const env={location:{origin:"http://127.0.0.1:8765",pathname:"/real-panel/"},document:{getElementById:id=>id==="workspace"?workspace:input},Event:class{}};
+  const entry={id:attemptId,recordId,state:"NO_SLOTS",at:Date.now(),mode:"REAL",secret:"do not transfer"};
+  assert.equal(stageRealObservation(entry,env).state,"STAGED");assert.ok(!input.value.includes("secret"));
+  assert.equal(stageRealObservation(entry,env).state,"PANEL_BUSY");
+  input.value="";env.location.pathname="/panel/";assert.equal(stageRealObservation(entry,env).state,"WRONG_PANEL");
+  env.location.pathname="/real-panel/";assert.equal(stageRealObservation({...entry,mode:"DEMO"},env).state,"INVALID_OBSERVATION");
+});

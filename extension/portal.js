@@ -14,11 +14,22 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
   const canonical=s=>normalize(s).replace(/\bn\s*\.?\s*i\s*\.?\s*e\b\.?/g,"nie").replace(/\bn\s*\.?\s*i\s*\.?\s*f\b\.?/g,"nif").replace(/\bd\s*\.?\s*n\s*\.?\s*i\b\.?/g,"dni");
   const body=normalize(doc.body?.innerText);
   const visible=e=>!!(e&&!e.hidden&&e.getClientRects().length&&env.getComputedStyle(e).visibility==="visible");
-  const stop=(state)=>({state,fields:[]});
+  const stop=(state)=>({state,fields:[],demo, ...(demo?{}:{official:true,host:loc.hostname})});
   if(/request rejected|access denied|unusual traffic|too many requests|demasiadas peticiones|acceso denegado|solicitud rechazada|\b429\b/.test(body))return stop("ACCESS_REJECTED");
   if(/captcha|verifica que eres humano|comprueba que eres humano|verify you are human/.test(body)||[...doc.querySelectorAll('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],input[name*="captcha" i]')].some(visible))return stop("NEEDS_ACTION");
   if(/se ha producido un error en el sistema|error interno del servidor|servicio temporalmente no disponible/.test(body))return stop("ERROR_TECNICO");
   if(/no (?:hay|existen) citas disponibles|no hay citas en este momento|no hay citas para el tramite/.test(body))return stop("NO_SLOTS");
+  // Positive production detection is provisional: require an exact visible heading AND
+  // a visible, enabled appointment choice containing both a date and time.
+  // Never infer availability from "Solicitar cita", explanatory prose, or page title alone.
+  if(!demo&&command.mode==="inspect"){
+    const headings=[...doc.querySelectorAll("h1,h2,h3,h4,legend")].filter(visible);
+    const heading=headings.some(e=>/^(?:citas disponibles|selecciona(?:r)? (?:una )?cita|seleccione (?:una )?cita|seleccion de cita)$/.test(normalize(e.innerText)));
+    const dateTime=s=>/\b(?:[0-3]?\d[/-][01]?\d[/-](?:20)?\d{2}|20\d{2}-[01]\d-[0-3]\d)\b/.test(s)&&/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(s);
+    const choices=[...doc.querySelectorAll('input[type="radio"],select')].filter(e=>visible(e)&&!e.disabled&&!e.readOnly);
+    const datedChoice=choices.some(e=>e.tagName==="SELECT"?[...e.options].some(o=>!o.disabled&&!o.parentElement?.disabled&&o.value&&dateTime(o.text||"")):dateTime([...(e.labels||[])].map(x=>x.innerText).join(" ")));
+    if(heading&&datedChoice)return stop("POSSIBLE_SLOTS");
+  }
   const candidates=[...doc.querySelectorAll('select,input[type="text"],input[type="tel"],input[type="email"],input:not([type])')].filter(e=>visible(e)&&!e.disabled&&!e.readOnly);
   const fields=candidates.flatMap((e,index)=>{
     const ariaRefs=(e.getAttribute("aria-labelledby")||"").split(/\s+/).filter(Boolean).map(id=>doc.getElementById?.(id)?.innerText||"").join(" ").trim();
@@ -47,7 +58,7 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
     ?Object.fromEntries(roles.map((role,i)=>[role,matches[i][0]])):null;
   if(command.mode==="inspect"){
     const state=fields.length?"FORM_READY":normalize(doc.title)==="opciones de la cita"?"MANUAL_OPTIONS":"REVIEW_MANUALLY";
-    return {state,fields,batch,demo};
+    return {state,fields,batch,demo,...(demo?{}:{official:true,host:loc.hostname})};
   }
   function prepare(entry,expected){
     const field=fields.find(f=>f.index===entry?.index&&f.label===entry.label&&f.kind===entry.kind);

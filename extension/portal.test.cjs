@@ -103,3 +103,19 @@ test("recognizes manual appointment options without inferring availability",()=>
   env.document.body.innerText="Se ha producido un error en el sistema";
   assert.equal(portalAction({mode:"inspect"},env).state,"ERROR_TECNICO");
 });
+
+test("positive signal is provisional and requires both visible heading and dated time choice",()=>{
+  const env=fake("");
+  const heading={innerText:"Citas disponibles",getClientRects:()=>[1]};
+  const choice={tagName:"INPUT",labels:[{innerText:"21/12/2026 09:30"}],getClientRects:()=>[1]};
+  env.document.querySelectorAll=s=>s==="h1,h2,h3,h4,legend"?[heading]:s==='input[type="radio"],select'?[choice]:[];
+  assert.equal(portalAction({mode:"inspect"},env).state,"POSSIBLE_SLOTS");
+  choice.disabled=true;assert.equal(portalAction({mode:"inspect"},env).state,"REVIEW_MANUALLY");choice.disabled=false;
+  heading.innerText="Solicitar cita";assert.equal(portalAction({mode:"inspect"},env).state,"REVIEW_MANUALLY");
+  heading.innerText="Citas disponibles";choice.labels[0].innerText="09:30";assert.equal(portalAction({mode:"inspect"},env).state,"REVIEW_MANUALLY");
+  choice.labels[0].innerText="21/12/2026 09:30";
+  for(const [text,state] of [["No hay citas disponibles","NO_SLOTS"],["CAPTCHA","NEEDS_ACTION"],["Access denied","ACCESS_REJECTED"],["Se ha producido un error en el sistema","ERROR_TECNICO"]]){
+    env.document.body.innerText=text;assert.equal(portalAction({mode:"inspect"},env).state,state);
+  }
+  env.document.body.innerText="";heading.hidden=true;assert.equal(portalAction({mode:"inspect"},env).state,"REVIEW_MANUALLY");
+});

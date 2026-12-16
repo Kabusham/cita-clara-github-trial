@@ -5,13 +5,13 @@ const fs=require("node:fs");
 const path=require("node:path");
 const crypto=require("node:crypto");
 const recordId="dcd7a141-0199-4bf1-9e90-e1d6a4ed6523";
-function harness(){
+function harness(real=false){
   const nodes={};
   function el(){return {value:"",textContent:"",checked:false,hidden:false,dataset:{},children:[],listeners:{},addEventListener(k,f){this.listeners[k]=f},replaceChildren(){this.children=[];this.value=""},append(o){if(!this.children.length)this.value=o.value;this.children.push(o)}}}
   const html=fs.readFileSync(path.join(__dirname,"popup.html"),"utf8");
   for(const [,id] of html.matchAll(/\bid="([^"]+)"/g))nodes[id]=el();
   const data={};let active={id:1,mode:"panel"},staged=null,tones=0,peaks=[],closed=0;
-  const profile={nie:"DEMO-NIE",name:"Persona demo",nationality:"Marruecos",testOnly:true,recordId};
+  const host="icp.administracionelectronica.gob.es",profile=real?{nie:"X0000000T",name:"Persona de prueba",nationality:"Marruecos",testOnly:false,realLocal:true,recordId}:{nie:"DEMO-NIE",name:"Persona demo",nationality:"Marruecos",testOnly:true,recordId};
   const fields={nie:{index:0,label:"NIE",kind:"text"},name:{index:1,label:"Nombre y apellidos",kind:"text"},nationality:{index:2,label:"País de nacionalidad",kind:"select",options:[{index:1,label:"Marruecos"}]}};
   class AudioContext{
     constructor(){this.currentTime=0;this.destination={}}
@@ -26,13 +26,14 @@ function harness(){
     scripting:{executeScript:async({target,func,args})=>{
       assert.equal(target.tabId,active.id);
       if(func.name==="readPreparedProfile")return [{result:{state:"PROFILE_READY",profile}}];
-      if(func.name==="stageDemoObservation"){staged=JSON.parse(JSON.stringify(args[0]));return [{result:{state:"STAGED"}}]}
+      if(func.name==="stageDemoObservation"||func.name==="stageRealObservation"){staged=JSON.parse(JSON.stringify(args[0]));return [{result:{state:"STAGED"}}]}
       if(args[0].mode==="fill_batch"){
         assert.equal(args[0].confirmed,true);
         assert.equal(args[0].entries.nie.value,profile.nie);
-        return [{result:{state:"BATCH_FILLED"}}];
+        return [{result:{state:"BATCH_FILLED",...(real?{official:true,demo:false,host}:{})}}];
       }
-      if(active.mode==="form")return [{documentId:"fixture-document",result:{state:"FORM_READY",fields:Object.values(fields),batch:fields,demo:true}}];
+      if(active.mode==="form")return [{documentId:"fixture-document",result:{state:"FORM_READY",fields:Object.values(fields),batch:fields,demo:!real,...(real?{official:true,host}:{})}}];
+      if(real&&["available","empty","blocked","options"].includes(active.mode))return [{documentId:"real-result-document",result:{state:({available:"POSSIBLE_SLOTS",empty:"NO_SLOTS",blocked:"ACCESS_REJECTED",options:"MANUAL_OPTIONS"})[active.mode],fields:[],demo:false,official:true,host}}];
       if(active.mode==="available")return [{result:{state:"DEMO_SLOTS_FOUND",fields:[],demo:true}}];
       if(active.mode==="empty")return [{result:{state:"DEMO_NO_SLOTS",fields:[],demo:true}}];
       throw Error("unexpected fixture");
@@ -89,4 +90,32 @@ test("stronger alert uses bounded gain, six tones, adjustable session volume and
   assert.equal(h.closed(),1);
   h.click("stop-sound");assert.equal(h.closed(),2);
   assert.equal(h.nodes["stop-sound"].hidden,true);
+});
+
+test("real flow links only after explicit confirmation and saves in real vault, not demo",async()=>{
+  const h=harness(true);await new Promise(r=>setImmediate(r));
+  await h.click("import-profile");h.tab(7,"form");await h.click("inspect");
+  assert.equal(h.nodes["batch-nie"].value,"X0000000T");
+  h.nodes["batch-consent"].checked=true;await h.click("fill-batch");
+  assert.equal(h.data.citaClaraDemoAttempt.mode,"REAL");
+  h.tab(7,"options");await h.click("inspect");assert.equal(h.data.citaClaraDemoResult,undefined);
+  h.tab(8,"available");await h.click("inspect");assert.equal(h.nodes["real-confirmation"].hidden,true);
+  h.tab(7,"available");h.nodes["real-sound-enabled"].checked=true;await h.click("inspect");
+  assert.equal(h.tones(),6);assert.equal(h.nodes["real-confirmation"].hidden,false);
+  await h.click("confirm-real");assert.equal(h.data.citaClaraDemoResult,undefined);
+  h.nodes["real-consent"].checked=true;await h.click("confirm-real");
+  assert.equal(h.data.citaClaraDemoResult.mode,"REAL");
+  assert.equal(h.data.citaClaraDemoResult.state,"POSSIBLE_SLOTS");
+  assert.ok(!JSON.stringify(h.data.citaClaraDemoResult).includes("X0000000T"));
+  h.tab(1,"panel");await h.click("send-result");
+  const {attachObservation}=await import("../site/observations.mjs");
+  const records=[{id:recordId,mode:"REAL"}];
+  assert.equal(attachObservation(h.staged(),records).state,"INVALID");
+  assert.equal(attachObservation(h.staged(),records,Date.now(),"REAL").state,"SAVED");
+});
+test("real absence, rejected access and manual options do not activate the sound",async()=>{
+  const h=harness(true);await new Promise(r=>setImmediate(r));
+  h.nodes["real-sound-enabled"].checked=true;h.nodes["sound-enabled"].checked=true;
+  for(const mode of ["empty","blocked","options"]){h.tab(7,mode);await h.click("inspect")}
+  assert.equal(h.tones(),0);assert.equal(h.data.citaClaraDemoResult,undefined);
 });

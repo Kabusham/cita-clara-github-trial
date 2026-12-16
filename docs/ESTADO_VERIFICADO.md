@@ -46,3 +46,11 @@ Una captura del usuario muestra la extensión 0.2.0 con el estado «Tres campos 
 ## Prueba del usuario — 17/12/2026
 
 Las capturas del usuario muestran el flujo local 0.3.0 completo: ficha ficticia guardada cifrada en el panel, importación temporal en la extensión, apertura del formulario de práctica, reconocimiento de los tres campos y confirmación de los tres valores rellenados. No se envió ningún formulario ni se comprobó disponibilidad real. La versión 0.4.0 incorpora búsqueda local de fichas, resultados ficticios, enlace de una observación al expediente y aviso sonoro opcional; esta versión está pendiente de verificación visual y acústica en el navegador del usuario.
+
+### Confirmaciones de la versión 0.4.1 (17/12/2026)
+
+El usuario confirmó que oyó el aviso y mostró capturas de la detección positiva ficticia, envío al panel y mensaje «Resultado de prueba guardado y cifrado en el expediente del cliente», con un resultado de prueba en su historial. Es una prueba visual y acústica del circuito local, no una cita real.
+
+### Versión de desarrollo 0.5.0
+
+Nuevo panel real local separado del almacén ficticio. Puede recibir observaciones manuales de la extensión sobre ICP+ después de vincular una ficha y de confirmar personalmente solicitante y criterios. El aviso de posible disponibilidad tiene detector conservador y pruebas sintéticas; todavía no está verificado en una pantalla positiva del portal oficial. No se activa una búsqueda automática ni una reserva. 45 pruebas Node pasan en el entorno de desarrollo, incluyendo separación real/simulación y rechazo de señales ambiguas. Pendiente de prueba de navegador del usuario.

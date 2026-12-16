@@ -1,4 +1,4 @@
-# Cita Clara 2.0 — extensión local 0.4.1
+# Cita Clara 2.0 — extensión local 0.5.0
 
 Primera fase, independiente del monitor en GitHub. No modifica la web ni el almacén cifrado existente.
 
@@ -49,3 +49,15 @@ Primera fase, independiente del monitor en GitHub. No modifica la web ni el alma
 ## 0.4.1 — Aviso sonoro reforzado
 
 El usuario confirmó que el sonido de prueba 0.4.0 se oye, pero pidió más volumen. El nuevo aviso tiene seis notas en dos grupos (aproximadamente 2,45 segundos), volumen ajustable del 10 al 100 % con valor inicial del 80 %, y botón para detenerlo. Solo se emite tras una prueba explícita o un resultado positivo ficticio inspeccionado manualmente. El volumen del sistema sigue controlando el nivel físico y no se modifica.
+
+## 0.5.0 — Panel real local y observaciones manuales
+
+Actualiza **la extensión y el motor local** desde la misma descarga. Cierra el servidor anterior antes de arrancar la nueva versión. El panel de laboratorio /panel/ conserva su almacén anterior; abre /real-panel/ para un almacén independiente de fichas reales, con su propia clave (no se migran las fichas ficticias). Los datos reales permanecen cifrados en el navegador; nunca se envían a GitHub ni al motor. Conserva la clave y el mismo perfil de navegador. No uses varias pestañas del mismo panel para editar a la vez.
+
+1. Abre http://127.0.0.1:8765/real-panel/ y crea el espacio real. Guarda solo una ficha propia o autorizada, con NIE y nacionalidad para la transferencia. Ten en cuenta que el directorio no garantiza disponibilidad.
+2. Prepara la ficha; importa desde la extensión en esa pestaña. Abre ICP+ en otra pestaña y selecciona personalmente la provincia, oficina y trámite correctos. Inspecciona la página de datos, revisa y pulsa Rellenar los 3 campos. Verifica los datos en el portal y continúa manualmente.
+3. Pulsa Inspeccionar página en el resultado. Los estados de ausencia, error, verificación, rechazo y resultado desconocido se diferencian. Una posible disponibilidad se detecta provisionalmente solo ante un encabezado explícito y una opción visible con fecha y hora; se debe comprobar en la pantalla oficial. La estructura positiva real no ha sido observada todavía. El sonido real, desactivado inicialmente, es independiente del sonido ficticio y se activa solo con la inspección manual de una señal positiva provisional.
+4. Si aparece «Vincular resultado real», revisa que corresponde al mismo solicitante, trámite, provincia y oficina. Marca la confirmación y pulsa ese botón. El intento debe estar en la misma pestaña y host, dentro de 15 minutos. Vuelve al panel real desbloqueado, envía el resultado, revisa el expediente y guárdalo. El resultado contiene solo ID aleatorios, estado, modo y hora de observación.
+5. Ante CAPTCHA o rechazo, detén la prueba. No se pulsa Solicitar cita, no se envía un formulario, no se automatizan consultas ni reservas. La observación no es una cita reservada ni confirma disponibilidad actual.
+
+Pruebas: `node --test extension/*.test.cjs local-engine/*.test.mjs site/*.test.mjs` (45 pruebas; escenarios positivos oficiales sintéticos, no conexión en vivo). La rama principal y el Site privado no cambian.

@@ -26,3 +26,12 @@ test("rejects expired, future, unknown, real and orphan results",()=>{
   assert.equal(validateObservation({...raw,mode:"REAL"},records,101).state,"INVALID");
   assert.equal(validateObservation(raw,[records[0]],101).state,"MISSING_RECORD");
 });
+
+test("real results only attach to real records in real mode, never as a demo or confirmed booking",()=>{
+  const result={...raw,mode:"REAL",state:"NO_SLOTS"},realRecords=[{id:id2,mode:"REAL"}];
+  assert.equal(attachObservation(result,realRecords,101,"REAL").state,"SAVED");
+  assert.equal(attachObservation(result,records,101,"REAL").state,"MISSING_RECORD");
+  assert.equal(attachObservation(result,realRecords,101).state,"INVALID");
+  assert.equal(attachObservation({...result,state:"RESERVATION_CONFIRMED"},realRecords,101,"REAL").state,"INVALID");
+  assert.equal(attachObservation(raw,realRecords,101).state,"MISSING_RECORD");
+});

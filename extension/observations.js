@@ -26,3 +26,31 @@ function stageDemoObservation(observation,env=globalThis){
   return {state:input.dataset.accepted==="yes"?"STAGED":input.dataset.accepted==="duplicate"?"ALREADY_SAVED":"REJECTED"};
 }
 if(typeof module!=="undefined")module.exports={DEMO_STATES,isRecent,createDemoAttempt,buildDemoObservation,stageDemoObservation};
+
+// Real and simulated histories use separate panel paths and separate encrypted vaults.
+const REAL_STATES=["POSSIBLE_SLOTS","NO_SLOTS","ERROR_TECNICO","NEEDS_ACTION","ACCESS_REJECTED","REVIEW_MANUALLY"];
+const officialHosts=["icp.administracionelectronica.gob.es","citaprevia.administracionelectronica.gob.es"];
+function createRealAttempt(profile,chosen,tabId,attemptId,host,now=Date.now()){
+  if(profile?.testOnly!==false||profile.realLocal!==true||!officialHosts.includes(host))return null;
+  const demo=createDemoAttempt({...profile,testOnly:true},chosen,tabId,attemptId,now);
+  return demo?{...demo,host,mode:"REAL"}:null;
+}
+function buildRealObservation(attempt,result,tabId,confirmed,now=Date.now()){
+  if(confirmed!==true||attempt?.mode!=="REAL"||attempt.tabId!==tabId||!isRecent(attempt.at,now)||!uuidPattern.test(attempt.recordId||"")||!uuidPattern.test(attempt.attemptId||"")||result?.official!==true||result.demo!==false||!officialHosts.includes(result.host)||result.host!==attempt.host||!REAL_STATES.includes(result.state))return null;
+  return {id:attempt.attemptId,recordId:attempt.recordId,state:result.state,at:now,mode:"REAL"};
+}
+// Injected into the exact real local panel; no remote transfer and no applicant data.
+function stageRealObservation(observation,env=globalThis){
+  const u=env.location;
+  if(u.origin!=="http://127.0.0.1:8765"||!["/real-panel/","/real-panel/index.html"].includes(u.pathname))return {state:"WRONG_PANEL"};
+  const doc=env.document,workspace=doc.getElementById("workspace"),input=doc.getElementById("incoming-result");
+  if(!workspace||workspace.hidden||!input)return {state:"PANEL_LOCKED"};
+  const id=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,now=Date.now();
+  if(!observation||observation.mode!=="REAL"||!id.test(observation.id||"")||!id.test(observation.recordId||"")||!Number.isSafeInteger(observation.at)||observation.at>now||now-observation.at>900000||!["POSSIBLE_SLOTS","NO_SLOTS","ERROR_TECNICO","NEEDS_ACTION","ACCESS_REJECTED","REVIEW_MANUALLY"].includes(observation.state))return {state:"INVALID_OBSERVATION"};
+  if(input.value)return {state:"PANEL_BUSY"};
+  input.value=JSON.stringify({id:observation.id,recordId:observation.recordId,state:observation.state,at:observation.at,mode:"REAL"});
+  delete input.dataset.accepted;
+  input.dispatchEvent(new env.Event("input",{bubbles:true}));
+  return {state:input.dataset.accepted==="yes"?"STAGED":input.dataset.accepted==="duplicate"?"ALREADY_SAVED":"REJECTED"};
+}
+if(typeof module!=="undefined")Object.assign(module.exports,{REAL_STATES,createRealAttempt,buildRealObservation,stageRealObservation});

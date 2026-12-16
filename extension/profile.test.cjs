@@ -43,3 +43,14 @@ test("demo and production profiles cannot cross environments",()=>{
   assert.equal(canUseProfile({testOnly:false},false),true);
   assert.equal(canUseProfile({},false),false);
 });
+
+test("real local profile requires a record id, plausible NIE and nationality; never treated as demo",()=>{
+  const e=panel("http://127.0.0.1:8765","/real-panel/");
+  e.els["prepared-profile"].dataset.recordId="dcd7a141-0199-4bf1-9e90-e1d6a4ed6523";
+  assert.equal(readPreparedProfile(e).state,"INVALID_PROFILE");
+  e.els["prepared-nie"].textContent="X0000000T";
+  const result=readPreparedProfile(e);
+  assert.equal(result.state,"PROFILE_READY");
+  assert.equal(result.profile.testOnly,false);assert.equal(result.profile.realLocal,true);
+  assert.equal(canUseProfile(result.profile,true),false);
+});

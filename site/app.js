@@ -1,16 +1,30 @@
-import {demoStateLabels,validateObservation,attachObservation,filterRecords} from "./observations.mjs";
+import {labelsFor,validateObservation,attachObservation,filterRecords} from "./observations.mjs";
 const OFFICIAL = 'https://mptmd.sede.gob.es/pagina?id=Extranjeria-cita-previa-extranjeria';
 const pathParts = location.pathname.split('/').filter(Boolean);
 const repo = pathParts[0] || '';
 const owner = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
 const repository = owner && repo ? `${owner}/${repo}` : '';
-const storageKey = 'cita-clara-vault-v1';
+const realLocal=location.origin==='http://127.0.0.1:8765'&&['/real-panel/','/real-panel/index.html'].includes(location.pathname);
+const storageKey = realLocal?'cita-clara-real-vault-v1':'cita-clara-vault-v1';
+const observationMode=realLocal?'REAL':'DEMO';
+const observationLabels=labelsFor(observationMode);
 let directory;
 let vaultKey;
 let records=[],vaultBusy=false;
 const $=id=>document.getElementById(id);
-const localLab=location.origin==='http://127.0.0.1:8765';
+const localLab=location.origin==='http://127.0.0.1:8765'&&['/panel/','/panel/index.html'].includes(location.pathname);
 if(localLab){$('local-test-notice').hidden=false;$('demo-record').hidden=false;$('public-test-notice').hidden=true;$('public-status-notice').hidden=true;}
+if(realLocal){
+  document.title='Cita Clara · Panel real local';
+  $('real-notice').hidden=false;
+  $('brand-mode').textContent='PANEL REAL LOCAL';
+  $('header-pill').textContent='Solo este navegador';
+  $('welcome-text').textContent='Espacio real independiente del laboratorio. Guarda los datos cifrados en este navegador; no se publican en GitHub. Usa solo datos propios o autorizados.';
+  $('privacy-copy').textContent='Los datos se guardan cifrados en este navegador. No se envían a GitHub ni al servidor local.';
+  $('public-test-notice').hidden=true;$('public-status-notice').hidden=true;
+  $('inbox-title').textContent='Resultado del portal (observación manual)';
+  $('save-request').textContent='Guardar ficha real / حفظ ملف العميل';
+}
 function procedureFor(raw){let s=String(raw||'').trim();if(!s)return null;if(/^cita previa para tramitar cartas? de invitaci[oó]n\s*:/i.test(s))return 'Cartas de Invitación';if(/^solicitud(?:es)? de asilo y refugio|^solicitud de asilo/i.test(s))return 'POLICÍA-SOLICITUD DE ASILO';if(/expedici[oó]n de tie|toma de huellas/i.test(s))return 'POLICÍA-TOMA DE HUELLAS (EXPEDICIÓN DE TARJETA) INICIAL, RENOVACIÓN, DUPLICADO Y LEY 14/2013';if(/pr[oó]rrogas? de estancia/i.test(s))return 'POLICÍA-PRÓRROGA DE ESTANCIA';if(/https?:\/\/|www\.|\S+@|\d{7,}|^horario|^lunes/i.test(s))return null;return s}
 async function derive(pass,salt){const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 const b64=b=>{const bytes=new Uint8Array(b);let out="";for(let i=0;i<bytes.length;i+=8192)out+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(out)};const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -28,11 +42,11 @@ function render(){
     const maskedDocument=r.documentNumber?'••••'+r.documentNumber.slice(-4):'';
     const documentLabel={passport:'Pasaporte',identity:'Documento de identidad'}[r.documentType]||r.documentType;
     const details=[documentLabel,maskedDocument,r.phone,r.email].filter(Boolean).join(' · ');
-    const url=openIssue(r);
+    const url=realLocal?'':openIssue(r);
     const eligible=r.documentType==='NIE'&&r.clientName&&r.documentNumber&&r.consentAt;
-    const observations=(Array.isArray(r.observations)?r.observations:[]).filter(o=>o.mode==='DEMO'&&Object.hasOwn(demoStateLabels,o.state));
-    const observationList=observations.length?`<details class="observation-list"><summary>${observations.length} resultado(s) de prueba · ${esc(demoStateLabels[observations[0].state])}</summary><ul>${observations.map(o=>`<li><strong>${esc(demoStateLabels[o.state])}</strong> <small>${esc(new Date(o.at).toLocaleString('es-ES'))}</small></li>`).join('')}</ul></details>`:'<small>Sin resultados de comprobación guardados.</small>';
-    return `<div class="history-item"><strong>${esc(name)} · ${esc(r.procedure)}</strong><small>${esc(r.city)}, ${esc(r.province)} · ${esc(r.office)}</small>${details?`<small>Datos privados: ${esc(details)}</small>`:''}<small>${esc(r.from||'Sin fecha inicial')} → ${esc(r.to||'Sin fecha límite')}</small><span class="state">Guardada cifrada en este navegador</span>${observationList}<p>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Preparar criterios de búsqueda en GitHub ↗</a>`:'La publicación en GitHub requiere abrir el sitio desde GitHub Pages.'}</p>${eligible?`<button class="secondary small" type="button" data-prepare="${esc(r.id)}">Preparar ficha para extensión</button> `:''}<button class="secondary small" type="button" data-delete="${esc(r.id)}">Eliminar del historial local</button></div>`
+    const observations=(Array.isArray(r.observations)?r.observations:[]).filter(o=>o.mode===observationMode&&Object.hasOwn(observationLabels,o.state));
+    const observationList=observations.length?`<details class="observation-list"><summary>${observations.length} resultado(s) ${realLocal?"del portal":"de prueba"} · ${esc(observationLabels[observations[0].state])}</summary><ul>${observations.map(o=>`<li><strong>${esc(observationLabels[o.state])}</strong> <small>${esc(new Date(o.at).toLocaleString('es-ES'))}</small></li>`).join('')}</ul></details>`:'<small>Sin resultados de comprobación guardados.</small>';
+    return `<div class="history-item"><strong>${esc(name)} · ${esc(r.procedure)}</strong><small>${esc(r.city)}, ${esc(r.province)} · ${esc(r.office)}</small>${details?`<small>Datos privados: ${esc(details)}</small>`:''}<small>${esc(r.from||'Sin fecha inicial')} → ${esc(r.to||'Sin fecha límite')}</small><span class="state">Guardada cifrada en este navegador</span>${observationList}<p>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Preparar criterios de búsqueda en GitHub ↗</a>`:realLocal?'Comprobación manual; no inicia una búsqueda ni reserva.':'La publicación en GitHub requiere abrir el sitio desde GitHub Pages.'}</p>${eligible?`<button class="secondary small" type="button" data-prepare="${esc(r.id)}">Preparar ficha para extensión</button> `:''}<button class="secondary small" type="button" data-delete="${esc(r.id)}">Eliminar del historial local</button></div>`
   }).join('')
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -82,13 +96,14 @@ $('request-form').addEventListener('submit',async e=>{
   if(consent&&(!consent.checked||!clientName||!documentType||!documentNumber||!phone)){
     showError('Completa los datos obligatorios y confirma la autorización del cliente.');return
   }
-  const r={id:crypto.randomUUID(),client:$('client').value.trim(),clientName,documentType,documentNumber,nationality,phone,email,consentAt:consent?new Date().toISOString():null,province:$('province').value,city:$('city').value==='*'?'Cualquier localidad':$('city').value,office:office==='*'?`Cualquier oficina (${offices.length})`:selected[0].name,officeId:office,procedure:$('procedure').value,from,to,created:new Date().toISOString(),issue:''};
+  if(realLocal&&documentType==='NIE'&&(!/^[XYZ]\d{7}[A-Z]$/i.test(documentNumber)||!nationality)){showError('Para una ficha NIE real, introduce un NIE con formato válido y el país de nacionalidad. No uses ejemplos ficticios.');return}
+  const r={id:crypto.randomUUID(),...(realLocal?{mode:'REAL'}:{}),client:$('client').value.trim(),clientName,documentType,documentNumber,nationality,phone,email,consentAt:consent?new Date().toISOString():null,province:$('province').value,city:$('city').value==='*'?'Cualquier localidad':$('city').value,office:office==='*'?`Cualquier oficina (${offices.length})`:selected[0].name,officeId:office,procedure:$('procedure').value,from,to,created:new Date().toISOString(),issue:''};
   vaultBusy=true;submit.disabled=true;$('lock').disabled=true;
   try{
     const nextRecords=[r,...records];
     await saveVault(nextRecords);
     records=nextRecords;render();result.hidden=false;
-    result.textContent=localLab?'Ficha de prueba guardada y cifrada. Selecciónala en el historial para importarla en la extensión.':'Solicitud guardada y cifrada en este navegador. La búsqueda no se ha iniciado. Para preparar la prueba, abre el enlace del historial y publica solo los criterios de búsqueda en GitHub. Se requiere una integración del trámite verificada.';
+    result.textContent=realLocal?'Ficha real guardada y cifrada. Prepara la ficha en el historial y abre ICP+ manualmente. No se ha iniciado ninguna búsqueda.':localLab?'Ficha de prueba guardada y cifrada. Selecciónala en el historial para importarla en la extensión.':'Solicitud guardada y cifrada en este navegador. La búsqueda no se ha iniciado. Para preparar la prueba, abre el enlace del historial y publica solo los criterios de búsqueda en GitHub. Se requiere una integración del trámite verificada.';
     $('request-form').reset();fillCities()
   }catch{
     showError('No se pudo guardar la solicitud en este navegador. Los campos se conservan para que puedas volver a intentarlo.')
@@ -127,8 +142,8 @@ function clearReceived(){
 function readIncoming(){try{return JSON.parse($('incoming-result').value)}catch{return null}}
 $('incoming-result').addEventListener('input',()=>{
   delete $('incoming-result').dataset.accepted;
-  if(!localLab||!vaultKey||vaultBusy)return;
-  const checked=validateObservation(readIncoming(),records);
+  if((!localLab&&!realLocal)||!vaultKey||vaultBusy)return;
+  const checked=validateObservation(readIncoming(),records,Date.now(),observationMode);
   $('result-inbox').hidden=false;$('save-received').hidden=true;$('cancel-received').hidden=false;
   if(checked.state==='DUPLICATE'){
     $('incoming-result').dataset.accepted='duplicate';
@@ -136,18 +151,18 @@ $('incoming-result').addEventListener('input',()=>{
     return;
   }
   if(checked.state!=='READY'){$('received-preview').textContent='Resultado no válido o ficha no encontrada. No se ha guardado.';return}
-  $('received-preview').textContent=(checked.record.clientName||checked.record.client||'Cliente')+' · '+demoStateLabels[checked.observation.state]+' · '+new Date(checked.observation.at).toLocaleString('es-ES');
+  $('received-preview').textContent=(checked.record.clientName||checked.record.client||'Cliente')+' · '+observationLabels[checked.observation.state]+' · '+new Date(checked.observation.at).toLocaleString('es-ES');
   $('save-received').hidden=false;$('incoming-result').dataset.accepted='yes';
 });
 $('cancel-received').addEventListener('click',()=>{if(!vaultBusy)clearReceived()});
 $('save-received').addEventListener('click',async()=>{
-  if(!localLab||!vaultKey||vaultBusy)return;
-  const checked=attachObservation(readIncoming(),records);
+  if((!localLab&&!realLocal)||!vaultKey||vaultBusy)return;
+  const checked=attachObservation(readIncoming(),records,Date.now(),observationMode);
   if(checked.state!=='SAVED'){$('received-preview').textContent='No se ha guardado: ficha eliminada, duplicada o resultado caducado.';$('save-received').hidden=true;return}
   vaultBusy=true;$('lock').disabled=true;$('save-received').disabled=true;
   try{
     await saveVault(checked.records);records=checked.records;clearReceived();render();
-    $('result-inbox').hidden=false;$('received-preview').textContent='Resultado de prueba guardado y cifrado en el expediente del cliente. No hay reserva real.';
+    $('result-inbox').hidden=false;$('received-preview').textContent=realLocal?'Observación del portal guardada y cifrada en el expediente. No confirma una reserva ni disponibilidad actual.':'Resultado de prueba guardado y cifrado en el expediente del cliente. No hay reserva real.';
   }catch{$('received-preview').textContent='No se pudo guardar. Inténtalo otra vez.'}
   finally{vaultBusy=false;$('lock').disabled=false;$('save-received').disabled=false}
 });

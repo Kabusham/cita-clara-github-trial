@@ -36,3 +36,7 @@ La página principal enlaza a `/panel/`, copia local del panel con almacén cifr
 ## Versión 0.4.0 del laboratorio
 
 Las seis páginas `/demo-result/*` son resultados prefijados ficticios, no datos de disponibilidad. Después de rellenar los tres campos con una ficha de prueba, elige un resultado en la misma pestaña, inspecciónalo manualmente con la extensión y envíalo al panel. Revisa y guarda en el expediente. El almacén cifrado del panel permanece en el navegador; el servidor no recibe ni persiste los datos del cliente.
+
+## Versión 0.5.0 — Panel real independiente
+
+El servidor aloja también http://127.0.0.1:8765/real-panel/ para gestionar fichas reales propias o autorizadas y guardar observaciones de inspecciones manuales de ICP+. No hay conexión al portal desde el servidor, ni API de datos personales. El almacén AES-GCM del panel real utiliza una clave/espacio local independiente de /panel/; no se copian los datos ficticios. El laboratorio y sus escenarios siguen siendo únicamente ficticios. Para probar el nuevo panel, actualiza ambos componentes desde el ZIP completo y reinicia el motor. Sigue extension/README.md.
