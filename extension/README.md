@@ -1,4 +1,4 @@
-# Cita Clara 2.0 — extensión local 0.5.2
+# Cita Clara 2.0 — extensión local 0.6.0
 
 Primera fase, independiente del monitor en GitHub. No modifica la web ni el almacén cifrado existente.
 
@@ -69,3 +69,14 @@ La ficha temporal permanece disponible durante los cinco minutos originales aunq
 ## 0.5.2 — Observación de resultados con y sin Cl@ve
 
 Una prueba real del usuario en ICP+ mostró ausencia de citas para reserva sin Cl@ve, junto a un aviso de que hay citas mediante Cl@ve. Ahora se distinguen NO_SLOTS_WITHOUT_CLAVE y CLAVE_SLOTS_INDICATED, separados de NO_SLOTS general y POSSIBLE_SLOTS (opción concreta de fecha y hora). El aviso de Cl@ve no activa el sonido de disponibilidad concreta ni afirma que se pueda reservar una cita determinada. Se conserva el historial legado sin reinterpretar registros antiguos. Actualiza extensión **y** motor/panel juntos para que acepten los estados añadidos. 50 pruebas Node pasan; falta validar la nueva clasificación en el navegador real.
+
+## 0.6.0 — Opciones guardadas para el portal oficial
+
+Actualiza el motor local y la extensión desde la misma descarga. El almacén real anterior conserva sus fichas si se abre con el mismo navegador, dirección local y clave; no se migra ni se borra.
+
+1. En el panel real prepara la ficha. Ahora incluye provincia, localidad, oficina y trámite. Importa desde esa pestaña.
+2. Abre ICP+ con el botón «Abrir portal oficial». En cada selección, pulsa «Inspeccionar página». Se muestra la referencia de la ficha y, si existe una coincidencia exacta y única entre las opciones reconocidas de provincia, oficina o trámite, puede elegirse con «Aplicar opción / تعبئة الخيار». Este botón solo escribe la selección explícita; el portal puede actualizar su interfaz al recibir el cambio normal del campo. Comprueba el resultado y continúa manualmente.
+3. No se asigna una oficina diferente por semejanza. La opción «Cualquier oficina» solo se propone cuando también se eligió cualquier localidad. Si no existe coincidencia única, selecciona manualmente. El directorio local puede diferir del portal.
+4. La ficha real permanece disponible durante diez minutos desde la importación y se consume tras rellenar correctamente los tres datos del solicitante. El laboratorio mantiene cinco minutos y no importa los criterios reales. Se mantiene la confirmación de los tres campos y el flujo de observaciones manuales de 0.5.2.
+
+No se automatiza la navegación ni la búsqueda, no se pulsan botones de avance ni de reserva. No se han comprobado las coincidencias en las páginas reales de selección después de este cambio. Las 54 pruebas Node locales pasan, incluidas las nuevas comprobaciones de coincidencias exactas, ámbito local, caducidad y aplicación manual.

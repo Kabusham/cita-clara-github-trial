@@ -24,10 +24,11 @@ const messages={
   FORM_CHANGED:"El formulario cambió. Inspecciona de nuevo. تغير النموذج",
   INVALID_ACTION:"Datos incompletos o no válidos. Verifica los datos. تحقق من البيانات"
 };
-let fields=[],batch=null,inspectedTab=null,inspectedDocument=null,busy=false,loadedProfile=null,inspectedHost=null,realCandidate=null;
+let fields=[],batch=null,inspectedTab=null,inspectedDocument=null,busy=false,loadedProfile=null,inspectedHost=null,realCandidate=null,criteriaSuggestions=[],criteriaProfile=null;
 function status(s){$("status").textContent=messages[s]||s;$("status").dataset.demo=String(DEMO_STATES.includes(s));$("status").dataset.clave=String(["CLAVE_SLOTS_INDICATED","NO_SLOTS_WITHOUT_CLAVE"].includes(s));}
 function clear(){
   fields=[];batch=null;inspectedTab=null;inspectedDocument=null;loadedProfile=null;inspectedHost=null;realCandidate=null;$("real-confirmation").hidden=true;$("real-consent").checked=false;
+  criteriaSuggestions=[];criteriaProfile=null;$("criteria").hidden=true;$("criteria-matches").hidden=true;$("suggested-field").replaceChildren();$("criteria-summary").textContent="";$("criteria-status").textContent="";
   $("editor").hidden=true;$("batch").hidden=true;$("value").value="";
   $("field").replaceChildren();$("option").replaceChildren();
   $("batch-nie").value="";$("batch-name").value="";$("batch-nationality").replaceChildren();$("batch-consent").checked=false;
@@ -154,7 +155,7 @@ $("import-profile").addEventListener("click",()=>action(async()=>{
   clear();
   await chrome.storage.session.remove(ATTEMPT_KEY);
   await chrome.storage.session.set({[PROFILE_KEY]:{at:Date.now(),profile:result.profile}});
-  profileStatus("Ficha importada. Cambia a la pestaña del formulario y pulsa Inspeccionar página. Caduca en 5 minutos.");
+  profileStatus("Ficha importada. Cambia a la pestaña del formulario y pulsa Inspeccionar página. Caduca en "+(result.profile.realLocal===true?"10":"5")+" minutos.");
 }));
 $("discard-profile").addEventListener("click",()=>action(async()=>{
   await chrome.storage.session.remove([PROFILE_KEY,ATTEMPT_KEY]);clear();profileStatus("Ficha eliminada.");
@@ -174,7 +175,7 @@ function commandFor(f){return {index:f.index,label:f.label,kind:f.kind}}
 async function action(fn){
   if(busy)return;
   busy=true;
-  const ids=["open","inspect","fill","fill-batch","import-profile","discard-profile","send-result","discard-result","test-sound","confirm-real"];
+  const ids=["open","inspect","fill","fill-batch","import-profile","discard-profile","send-result","discard-result","test-sound","confirm-real","apply-criterion"];
   ids.forEach(id=>$(id).disabled=true);
   try{await fn()}
   catch{clear();status("No se pudo completar la acción. Revisa la pestaña activa e inténtalo de nuevo manualmente.")}
@@ -212,11 +213,24 @@ $("inspect").addEventListener("click",()=>{
     inspectedTab=tabId;inspectedDocument=documentId||null;
     fields.forEach((f,i)=>option($("field"),i,f.label));$("editor").hidden=false;showField();
   }
+  const pending=await pendingProfile();
+  if(result.official===true&&pending?.profile?.realLocal===true&&pending.profile.criteria&&fields.length){
+    const c=pending.profile.criteria;
+    criteriaProfile=pending.profile;
+    $("criteria").hidden=false;
+    $("criteria-summary").textContent=[c.province,c.city,c.office,c.procedure].join(" · ");
+    criteriaSuggestions=findCriterionSuggestions(fields,c);
+    if(criteriaSuggestions.length){
+      criteriaSuggestions.forEach((m,i)=>option($("suggested-field"),i,m.field.label+" → "+m.option.label));
+      $("criteria-matches").hidden=false;
+      $("criteria-status").textContent="Comprueba la opción antes de aplicarla. Continúa manualmente en el portal.";
+    }else if(!batch)$("criteria-status").textContent="No hay coincidencia exacta y única; elige manualmente según la ficha. اختر يدويًا.";
+  }
   if(batch){
     option($("batch-nationality"),"","Selecciona nacionalidad");
     batch.nationality.options.forEach((o,i)=>option($("batch-nationality"),i,o.label));
     $("batch").hidden=false;
-    const entry=await pendingProfile();
+    const entry=pending;
     if(entry){
       const p=entry.profile;
       if(!canUseProfile(p,result.demo)){profileStatus("La ficha no corresponde a este entorno. Usa las fichas de prueba solo en el formulario de prueba y las reales solo en ICP+.");return}
@@ -232,6 +246,20 @@ $("inspect").addEventListener("click",()=>{
   }finally{if(audio&&!alerted)audio.close().catch(()=>{})}
   });
 });
+$("apply-criterion").addEventListener("click",()=>action(async()=>{
+  const suggestion=criteriaSuggestions[Number($("suggested-field").value)];
+  if(!suggestion||inspectedTab===null||!inspectedDocument||!criteriaProfile)return;
+  const fresh=await pendingProfile();
+  if(!fresh||JSON.stringify(fresh.profile)!==JSON.stringify(criteriaProfile)){
+    clear();profileStatus("La ficha caducó o cambió. Vuelve a importarla.");return;
+  }
+  const {field,option:choice}=suggestion,tab=inspectedTab,documentId=inspectedDocument;
+  const cmd={mode:"fill",...commandFor(field),optionIndex:choice.index,optionLabel:choice.label};
+  await chrome.storage.session.remove(ATTEMPT_KEY);
+  clear();
+  const {result}=await run(cmd,tab,documentId);status(result.state);
+  profileStatus("Ficha temporal conservada. Comprueba el campo y continúa manualmente; vuelve a inspeccionar si hay otra opción.");
+}));
 $("field").addEventListener("change",showField);
 $("fill").addEventListener("click",()=>action(async()=>{
   const f=fields[Number($("field").value)];if(!f||inspectedTab===null)return;

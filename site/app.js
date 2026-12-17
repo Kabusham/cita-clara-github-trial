@@ -30,7 +30,7 @@ async function derive(pass,salt){const material=await crypto.subtle.importKey('r
 const b64=b=>{const bytes=new Uint8Array(b);let out="";for(let i=0;i<bytes.length;i+=8192)out+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(out)};const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function saveVault(nextRecords=records){const existing=JSON.parse(localStorage.getItem(storageKey)||'{}');const iv=crypto.getRandomValues(new Uint8Array(12));const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},vaultKey,new TextEncoder().encode(JSON.stringify(nextRecords)));localStorage.setItem(storageKey,JSON.stringify({salt:existing.salt||window.ccSalt,iv:b64(iv),data:b64(encrypted)}))}
 function openIssue(r){if(!repository){return ''}const clean={province:r.province,city:r.city,office:r.officeId==='*'?'Cualquier oficina':r.office,office_id:r.officeId,procedure:r.procedure,from:r.from,to:r.to,frequency_minutes:10};const body=`Solicitud de prueba Cita Clara. No incluyas datos personales.\n\n<!-- CITA-CLARA-REQUEST -->\n${JSON.stringify(clean,null,2)}\n<!-- FIN CITA-CLARA-REQUEST -->`;const title=`Búsqueda: ${r.city} · ${r.procedure}`;return `https://github.com/${repository}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}&labels=busqueda-cita`}
-function clearPrepared(){const el=$('prepared-profile');el.hidden=true;delete el.dataset.preparedAt;delete el.dataset.recordId;for(const id of ['prepared-nie','prepared-name','prepared-nationality'])$(id).textContent='';}
+function clearPrepared(){const el=$('prepared-profile');el.hidden=true;delete el.dataset.preparedAt;delete el.dataset.recordId;delete el.dataset.anyOffice;for(const id of ['prepared-nie','prepared-name','prepared-nationality','prepared-province','prepared-city','prepared-office','prepared-procedure'])$(id).textContent='';}
 function render(){
   clearPrepared();
   const root=$('history');
@@ -119,6 +119,11 @@ $('history').addEventListener('click',async e=>{
     $('prepared-nie').textContent=r.documentNumber;
     $('prepared-name').textContent=r.clientName;
     $('prepared-nationality').textContent=r.nationality||'';
+    $('prepared-province').textContent=r.province||'';
+    $('prepared-city').textContent=r.city||'';
+    $('prepared-office').textContent=r.office||'';
+    $('prepared-procedure').textContent=r.procedure||'';
+    $('prepared-profile').dataset.anyOffice=String(r.officeId==='*');
     $('prepared-profile').dataset.preparedAt=String(Date.now());
     $('prepared-profile').dataset.recordId=r.id;
     $('prepared-profile').hidden=false;

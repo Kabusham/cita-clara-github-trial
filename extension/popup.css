@@ -8,3 +8,7 @@
 #observations .volume-label{display:flex;justify-content:space-between;font-size:12px;margin:10px 0 0}#observations #sound-volume{width:100%;margin:2px 0;padding:0;accent-color:#176184}#volume-value{font-variant-numeric:tabular-nums;color:#176184}
 
 #status[data-clave="true"]{border:2px solid #d59d36;background:#fff8e4}
+
+#criteria{border:1px solid #c6dbe8;border-radius:10px;padding:12px;background:white;margin:12px 0}
+#criteria h2{font-size:15px;margin:0 0 5px}#criteria-summary,#criteria-status{font-size:12px;overflow-wrap:anywhere}
+#criteria button{width:100%;margin-top:8px}

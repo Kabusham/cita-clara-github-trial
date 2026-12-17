@@ -1,8 +1,14 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cita Clara</title><link rel="stylesheet" href="popup.css"></head>
-<body><header><span> CITA CLARA / 2.0</span><h1>Asistente local</h1><p>مساعد المواعيد المحلي · versión 0.5.2</p></header>
+<body><header><span> CITA CLARA / 2.0</span><h1>Asistente local</h1><p>مساعد المواعيد المحلي · versión 0.6.0</p></header>
 <main><p>Abre el portal y navega manualmente. Inspecciona la página para ver los campos reconocidos.</p><div class="actions"><button id="open">Abrir portal oficial</button><button id="inspect">Inspeccionar página</button></div>
 <section id="transfer"><button id="import-profile">Importar ficha del panel / استيراد بطاقة العميل</button><small>Importar solamente desde el panel de clientes. En ICP+, pulsa Inspeccionar página. الاستيراد من لوحة العملاء فقط.</small><button id="discard-profile" type="button">Eliminar ficha temporal</button><p id="profile-status" role="status" aria-live="polite">Sin ficha temporal.</p></section><p id="status" role="status" aria-live="polite">Sin comprobar. لم يتم الفحص</p>
+<section id="criteria" hidden>
+<h2>Criterios de la ficha / خيارات العميل</h2>
+<p id="criteria-summary"></p>
+<div id="criteria-matches" hidden><label for="suggested-field">Opción coincidente / الخيار المطابق</label><select id="suggested-field"></select><button id="apply-criterion" type="button">Aplicar opción / تعبئة الخيار</button></div>
+<p id="criteria-status" role="status"></p>
+</section>
 <section id="batch" hidden>
 <h2>Datos del solicitante / بيانات العميل</h2>
 <p>Rellena los tres campos en el formulario oficial sin enviarlo.</p>

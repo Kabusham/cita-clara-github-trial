@@ -20,7 +20,7 @@ test("local browser-style HTTP session and actions", async t=>{
   assert.equal((await fetch(base+"/panel/app.js")).status,200);
   assert.equal((await fetch(base+"/panel/observations.mjs")).status,200);
   const realPanel=await fetch(base+"/real-panel/");
-  assert.equal(realPanel.status,200);assert.match(await realPanel.text(),/Panel real local/);
+  assert.equal(realPanel.status,200);const realHtml=await realPanel.text();assert.match(realHtml,/Panel real local/);for(const field of ["province","city","office","procedure"])assert.match(realHtml,new RegExp('id="prepared-'+field+'"'));
   const realApp=await (await fetch(base+"/real-panel/app.js")).text();
   assert.match(realApp,/cita-clara-real-vault-v1/);
   assert.equal((await fetch(base+"/real-panel/observations.mjs")).status,200);
