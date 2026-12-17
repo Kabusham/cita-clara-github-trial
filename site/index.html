@@ -23,6 +23,14 @@
       <div class="heading"><div><div class="eyebrow">SERVICIO INDEPENDIENTE</div><h1>Solicitudes</h1><p>Selecciona provincia, cualquier localidad o una localidad concreta, oficina y trámite.</p></div><a class="button secondary" href="https://mptmd.sede.gob.es/pagina?id=Extranjeria-cita-previa-extranjeria" target="_blank" rel="noopener">Abrir portal oficial ↗</a></div>
       <div class="notice" id="public-test-notice"><strong>Modo de prueba gratuito:</strong> los criterios que publiques como GitHub Issue serán públicos. No incluyas datos del cliente. La programación solicita una revisión cada 10 minutos, pero GitHub puede retrasarla. La automatización se detendrá ante CAPTCHA, bloqueo o cambios inesperados. No reserva citas.</div>
       <div class="notice" id="public-status-notice" role="status"><strong>Búsqueda automática pendiente de verificación.</strong> La prueba del 22/10/2026 abrió la página informativa, pero ICP+ no respondió en 45 segundos. No se comprobó disponibilidad en ninguna provincia. <a href="https://github.com/Kabusham/cita-clara-github-trial/actions/runs/39696147967" target="_blank" rel="noopener">Ver comprobación</a></div>
+      <section id="follow-up" class="card follow-up" hidden>
+        <div class="row follow-heading"><div><h2>Seguimiento sin identificación digital / متابعة المواعيد</h2><p class="muted">Recordatorios locales para revisar manualmente el portal. No se consultan citas automáticamente.</p></div><button type="button" class="secondary small" id="follow-sound" aria-pressed="false">Activar sonido de revisión / تفعيل صوت التذكير</button></div>
+        <div class="follow-summary" aria-label="Resumen"><div><strong id="follow-due">0</strong><span>Por revisar / بانتظار الفحص</span></div><div><strong id="follow-waiting">0</strong><span>En espera / قيد الانتظار</span></div><div><strong id="follow-review">0</strong><span>Atención manual / مراجعة يدوية</span></div></div>
+        <label class="follow-interval" for="follow-minutes">Intervalo para el seguimiento que actives / فترة التذكير<select id="follow-minutes"><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">60 minutos</option></select></label>
+        <p id="follow-feedback" class="muted" role="status" aria-live="polite"></p>
+        <div id="follow-list" class="follow-list"></div>
+        <p class="muted">Deja esta pestaña abierta y desbloqueada para recibir los avisos. Un aviso de revisión no significa que exista una cita. Los errores y verificaciones quedan pendientes de revisión manual.</p>
+      </section>
       <div class="layout">
         <section class="card"><h2>Nueva solicitud</h2>
           <form id="request-form">

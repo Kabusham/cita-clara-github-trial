@@ -49,10 +49,10 @@ class SiteTests(unittest.TestCase):
             if path == "oficinas-extranjeria.json":
                 route.fulfill(content_type="application/json", body=json.dumps(DIRECTORY))
                 return
-            if path not in {"index.html", "app.js", "styles.css", "observations.mjs"}:
+            if path not in {"index.html", "app.js", "styles.css", "observations.mjs", "followups.mjs"}:
                 route.abort()
                 return
-            content_type = {"index.html": "text/html", "app.js": "text/javascript", "observations.mjs": "text/javascript", "styles.css": "text/css"}[path]
+            content_type = {"index.html": "text/html", "app.js": "text/javascript", "observations.mjs": "text/javascript", "followups.mjs": "text/javascript", "styles.css": "text/css"}[path]
             route.fulfill(content_type=content_type, body=(ROOT / path).read_text())
         self.context.route("**/*", route_handler)
         self.page = self.context.new_page()
@@ -139,3 +139,100 @@ class SiteTests(unittest.TestCase):
         self.page.locator("#lock").click()
         expect(self.page.locator("#prepared-profile")).to_be_hidden()
         expect(self.page.locator("#prepared-nie")).to_have_text("")
+
+@unittest.skipUnless(sync_playwright, "Playwright no está instalado localmente")
+class RealFollowupTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pw = sync_playwright().start()
+        try:
+            cls.browser = cls.pw.chromium.launch(headless=True, executable_path=os.getenv("CHROMIUM_PATH") or None)
+        except Exception:
+            cls.pw.stop()
+            if os.getenv("CI"):
+                raise
+            raise unittest.SkipTest("Chromium no está instalado localmente")
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+    def setUp(self):
+        self.context = self.browser.new_context()
+        base = "http://127.0.0.1:8765/real-panel/"
+        self.external_requests = []
+        def route_handler(route):
+            url = route.request.url
+            if not url.startswith(base):
+                if not url.startswith("http://127.0.0.1:8765/"):
+                    self.external_requests.append(url)
+                route.abort()
+                return
+            path = url[len(base):].split("?")[0] or "index.html"
+            if path == "oficinas-extranjeria.json":
+                route.fulfill(content_type="application/json", body=json.dumps(DIRECTORY))
+            elif path in {"index.html","app.js","styles.css","observations.mjs","followups.mjs"}:
+                mime = "text/html" if path.endswith(".html") else "text/css" if path.endswith(".css") else "text/javascript"
+                route.fulfill(content_type=mime, body=(ROOT / path).read_text())
+            else:
+                route.abort()
+        self.context.route("**/*",route_handler)
+        self.page = self.context.new_page()
+        self.page.goto(base)
+        self.unlock()
+    def tearDown(self):
+        self.context.close()
+    def unlock(self):
+        self.page.locator("#passphrase").fill("clave privada de prueba")
+        self.page.locator("#unlock").click()
+        expect(self.page.locator("#workspace")).to_be_visible()
+    def create_record(self):
+        p=self.page
+        p.locator("#province").select_option("Zaragoza")
+        p.locator("#client-name").fill("Persona ficticia de seguimiento")
+        p.locator("#document-type").select_option("NIE")
+        p.locator("#document-number").fill("X0000000T")
+        p.locator("#client-nationality").fill("Marruecos")
+        p.locator("#client-phone").fill("000000000")
+        p.locator("#client-consent").check()
+        p.locator("#procedure").select_option(label="Trámite de prueba A")
+        p.locator("#save-request").click()
+        expect(p.locator(".history-item")).to_have_count(1)
+        return p.locator("#history [data-prepare]").get_attribute("data-prepare")
+    def add_observation(self,record_id,state):
+        self.page.evaluate("""([recordId,state])=>{
+            const input=document.getElementById("incoming-result");
+            input.value=JSON.stringify({id:crypto.randomUUID(),recordId,state,at:Date.now(),mode:"REAL"});
+            input.dispatchEvent(new Event("input",{bubbles:true}));
+        }""",[record_id,state])
+        self.page.locator("#save-received").click()
+        expect(self.page.locator("#received-preview")).to_contain_text("guardada y cifrada")
+        expect(self.page.locator("#save-received")).to_be_hidden()
+    def test_followup_manual_queue_persists_encrypted_and_respects_blockers(self):
+        p=self.page
+        rid=self.create_record()
+        expect(p.locator("#follow-list")).to_contain_text("Activa el seguimiento")
+        p.locator("#history [data-follow=start]").click()
+        expect(p.locator("#follow-due")).to_have_text("1")
+        expect(p.locator("#follow-list")).to_contain_text("Persona ficticia de seguimiento")
+        p.locator("#follow-list [data-prepare]").click()
+        expect(p.locator("#prepared-nie")).to_have_text("X0000000T")
+        self.add_observation(rid,"CLAVE_SLOTS_INDICATED")
+        expect(p.locator("#follow-waiting")).to_have_text("1")
+        expect(p.locator("#follow-due")).to_have_text("0")
+        expect(p.locator("#follow-list")).to_contain_text("Sin citas sin Cl@ve")
+        self.add_observation(rid,"ACCESS_REJECTED")
+        expect(p.locator("#follow-review")).to_have_text("1")
+        expect(p.locator("#follow-list [data-prepare]")).to_have_count(0)
+        p.locator("#follow-list [data-follow=start]").click()
+        expect(p.locator("#follow-due")).to_have_text("1")
+        p.locator("#follow-list [data-follow=pause]").click()
+        expect(p.locator("#follow-list")).to_contain_text("Pausado")
+        stored=p.evaluate("localStorage.getItem('cita-clara-real-vault-v1')")
+        self.assertNotIn("followUp",stored)
+        self.assertNotIn("Persona ficticia de seguimiento",stored)
+        p.locator("#lock").click()
+        expect(p.locator("#follow-list")).to_be_empty()
+        p.reload()
+        self.unlock()
+        expect(p.locator("#follow-list")).to_contain_text("Pausado")
+        self.assertEqual(self.external_requests,[])

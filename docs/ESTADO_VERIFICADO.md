@@ -72,3 +72,11 @@ Las capturas y confirmaciones del usuario muestran coincidencia de Bizkaia, cual
 ### Versión de desarrollo 0.7.0
 
 Nuevos atajos explícitos de importar y abrir ICP+, vincular y entregar el resultado al documento del panel original, con retorno a su pestaña y guardado final manual. Si el panel no es accesible, se mantiene el resultado temporal. No se muestran como pendientes las coincidencias ya seleccionadas. No se cambian el motor, la estructura de los expedientes, los permisos de la extensión, la rama principal ni el Site privado. Pasan 59 pruebas Node locales; queda pendiente la comprobación de los atajos en Chrome real.
+
+### Confirmación del usuario 0.7.0 — 17/12/2026
+
+El usuario confirmó la apertura de ICP+ desde la importación combinada, el avance de las opciones coincidentes, el retorno directo al panel y el guardado final del resultado. Las capturas muestran la selección de la toma de huellas y el aviso condicionado a identificación digital. No se ha comprobado una fecha y hora real reservable.
+
+### Versión de desarrollo 0.8.0
+
+A petición del usuario, no se integra Cl@ve ni certificados digitales. El panel real añade una cola de recordatorios locales explícitos por cliente NIE, configurable a 10, 15, 30 o 60 minutos; el seguimiento queda cifrado con el expediente existente. El temporizador no realiza peticiones al portal. Los estados de rechazo, error, verificación, desconocido o posible disponibilidad suspenden el recordatorio hasta revisión manual. El aviso sonoro opcional es exclusivamente de revisión pendiente; no señala disponibilidad. La extensión 0.7.0 permanece sin cambios. Pasan 66 pruebas Node; las pruebas Chromium nuevas y anteriores no se ejecutaron por falta del binario Chromium. Pendiente de comprobación de la interfaz y audio en el equipo del usuario.

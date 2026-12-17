@@ -24,6 +24,8 @@ test("local browser-style HTTP session and actions", async t=>{
   const realApp=await (await fetch(base+"/real-panel/app.js")).text();
   assert.match(realApp,/cita-clara-real-vault-v1/);
   assert.equal((await fetch(base+"/real-panel/observations.mjs")).status,200);
+  assert.match(realHtml,/id="follow-up"/);
+  assert.equal((await fetch(base+"/real-panel/followups.mjs")).status,200);
   assert.equal((await fetch(base+"/real-panel/oficinas-extranjeria.json")).status,200);
   const directory=await (await fetch(base+"/panel/oficinas-extranjeria.json")).json();
   assert.ok(directory.provinces.length);
