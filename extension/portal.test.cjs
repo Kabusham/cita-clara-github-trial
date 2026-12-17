@@ -110,6 +110,7 @@ test("positive signal is provisional and requires both visible heading and dated
   const choice={tagName:"INPUT",labels:[{innerText:"21/12/2026 09:30"}],getClientRects:()=>[1]};
   env.document.querySelectorAll=s=>s==="h1,h2,h3,h4,legend"?[heading]:s==='input[type="radio"],select'?[choice]:[];
   assert.equal(portalAction({mode:"inspect"},env).state,"POSSIBLE_SLOTS");
+  assert.equal(portalAction({mode:"observe"},env).state,"POSSIBLE_SLOTS");
   choice.disabled=true;assert.equal(portalAction({mode:"inspect"},env).state,"REVIEW_MANUALLY");choice.disabled=false;
   heading.innerText="Solicitar cita";assert.equal(portalAction({mode:"inspect"},env).state,"REVIEW_MANUALLY");
   heading.innerText="Citas disponibles";choice.labels[0].innerText="09:30";assert.equal(portalAction({mode:"inspect"},env).state,"REVIEW_MANUALLY");
@@ -136,4 +137,18 @@ test("inspection reports selected option index without reading text-input values
   const result=portalAction({mode:"inspect"},fake("",[s,field]));
   assert.equal(result.fields[0].selectedIndex,1);
   assert.ok(!JSON.stringify(result).includes("SECRET_FIXTURE"));
+});
+
+test("passive observation detects conditions without outputting field data or writing any values",()=>{
+  const {env,nie,name,nationality}=applicant();
+  nie.value="PRIVATE_FIXTURE";
+  let writes=0;for(const f of [nie,name,nationality])f.dispatchEvent=()=>writes++;
+  const r=portalAction({mode:"observe"},env);
+  assert.equal(r.state,"NO_SIGNAL");assert.deepEqual(r.fields,[]);
+  assert.ok(!JSON.stringify(r).includes("PRIVATE_FIXTURE"));
+  assert.equal(writes,0);assert.equal(nie.value,"PRIVATE_FIXTURE");
+  env.document.body.innerText="No hay citas disponibles para la reserva sin Cl@ve.";
+  assert.equal(portalAction({mode:"observe"},env).state,"NO_SLOTS_WITHOUT_CLAVE");
+  env.document.body.innerText="CAPTCHA";
+  assert.equal(portalAction({mode:"observe"},env).state,"NEEDS_ACTION");
 });

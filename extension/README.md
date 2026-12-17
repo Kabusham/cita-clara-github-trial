@@ -1,4 +1,4 @@
-# Cita Clara 2.0 — extensión local 0.7.0
+# Cita Clara 2.0 — extensión local 0.9.0
 
 Primera fase, independiente del monitor en GitHub. No modifica la web ni el almacén cifrado existente.
 
@@ -15,12 +15,12 @@ Primera fase, independiente del monitor en GitHub. No modifica la web ni el alma
 
 ## Alcance y privacidad
 
-- Manifest V3; permisos activeTab, scripting y storage (solo sesión temporal para fichas). Sin permisos permanentes sobre sitios, sin ejecución en segundo plano, sin proxy, sin almacenamiento persistente de la extensión ni red propia.
+- Manifest V3; permisos activeTab, scripting y storage (solo sesión temporal para fichas). Sin permisos permanentes sobre sitios, sin proxy, sin almacenamiento persistente de la extensión ni red propia. Desde 0.9.0, el service worker puede leer el DOM de una pestaña explícitamente habilitada al terminar una navegación manual y usa notifications y alarms para avisos locales y caducidad; no consulta el portal.
 - Solo opera por acción explícita en HTTPS ICP+ de los dos hosts autorizados, el panel exacto y el formulario de laboratorio en loopback. No pulsa botones, no envía formularios, no consulta en bucle y no reserva.
 - Los datos introducidos solo se usan para rellenar el campo o los tres campos elegidos y se borran de la interfaz tras la acción. Las fichas transferidas usan memoria de sesión de la extensión temporalmente. No se sincronizan con GitHub, Telegram ni la web existente.
 - NO_SLOTS requiere una frase explícita de ausencia de citas; la pantalla «Opciones de la cita» se identifica como MANUAL_OPTIONS si no hay campos ni resultado explícito; toda página desconocida queda REVIEW_MANUALLY. No hay estado de reserva confirmada.
 - Los campos dependen de etiquetas reales del portal. En la versión 0.1.1 las capturas del usuario mostraron detección de provincia, oficina, NIE, nombre, nacionalidad y NO_SLOTS; no se ha verificado el DOM de producción directamente directamente desde el entorno de desarrollo. Prueba con datos ficticios sin enviar el formulario antes de usarla con datos reales. No enviar datos de terceros sin autorización.
-- No se ha implementado integración móvil, notificaciones reales ni búsqueda en segundo plano; deben quedar desactivadas hasta comprobar acceso y requisitos del servicio.
+- No se ha implementado integración móvil ni búsqueda periódica en segundo plano. Desde 0.9.0 existe un aviso nativo local de posible disponibilidad en páginas que el usuario ha abierto manualmente (pendiente de comprobar con una cita real).
 
 ## Pruebas
 
@@ -90,3 +90,16 @@ Esta actualización solo necesita sustituir la extensión. El motor local de 0.6
 - En el resultado, revisa y marca la confirmación. «Vincular y volver al panel» comprueba de nuevo el resultado y, si el documento del panel original sigue abierto, desbloqueado y accesible, entrega la observación a ese panel y cambia a su pestaña. Pulsa allí «Guardar resultado recibido» para cifrar y guardar. «Solo vincular» mantiene el resultado temporal si prefieres seguir mirando ICP+. Si el panel original está ocupado, cerrado, bloqueado, recargado o sin permiso, el resultado sigue pendiente y se puede enviar desde el panel desbloqueado como antes.
 - No se añaden permisos. El identificador de pestaña y documento se conserva temporalmente en la sesión para localizar el panel; no se transfiere al historial ni al sitio oficial. La entrega solo contiene los identificadores aleatorios, el estado, el modo y la hora. Los ajustes de sonido se agrupan en una sección desplegable.
 - 59 pruebas Node locales pasan. El usuario verificó visualmente en 0.6.0 el circuito de provincia, oficina, trámite, datos, distinción Cl@ve y guardado cifrado. Los nuevos atajos de 0.7.0 aún no se han probado en Chrome en su equipo. No hay búsqueda periódica, envío automático de solicitudes ni reserva.
+
+
+## 0.9.0 — Lectura automática de una página abierta manualmente
+
+Solo se actualiza la extensión. Se conserva el panel y el motor 0.8.0, los expedientes y la cola de recordatorios. No se integra Cl@ve ni certificados digitales. No necesita permisos permanentes de sitios.
+
+1. Abre ICP+ con una ficha real como antes. En el popup, marca «Leer resultado al llegar / قراءة النتيجة تلقائيًا». Es una preferencia de sesión, inicialmente desactivada.
+2. Inspecciona y rellena los tres datos desde la ficha importada, confirmando su corrección y autorización. Tras rellenarlos correctamente queda armado el lector para este intento, esta pestaña y el mismo origen, durante un máximo de 15 minutos. Sigue avanzando tú en el portal.
+3. Al terminar de cargar una nueva página en esa pestaña, la extensión lee su DOM, sin recargar, enviar formularios, hacer solicitudes de red ni usar temporizador de búsqueda. Un resultado negativo muestra NO en el icono. Un resultado positivo provisional muestra ! y emite una notificación nativa, cuyo sonido y visibilidad dependen de la configuración de Chrome y del sistema operativo. Los errores y verificaciones muestran ! sin aviso positivo. Un aviso condicionado a Cl@ve se mantiene como ausencia sin identificación, nunca como cita confirmada.
+4. Abre la extensión para ver automáticamente el resultado detectado en el documento exacto. Revisa y confirma la asociación de solicitante, provincia, oficina y trámite; vincula y vuelve al panel, donde guardas explícitamente como antes. Si no se detecta, utiliza «Inspeccionar página». Las pantallas intermedias no disparan avisos. El lector finaliza al primer resultado reconocido, cambio de origen/permiso, caducidad, cierre o invalidación del intento. Desmarcar la preferencia lo detiene.
+5. Con un nuevo resultado o error el panel conserva su lógica existente de recordatorios, no de consultas automáticas. La alarma de 15 minutos solo limpia la lectura temporal. La notificación no contiene datos del solicitante. No se registra una reserva ni se afirma disponibilidad vigente de una cita concreta.
+
+Se han añadido pruebas sintéticas del service worker, clasificación, permisos temporales, caducidad, aviso único y apertura del resultado en el popup. Pasan 75 pruebas Node locales. Pendiente de verificar en Chrome/Windows real la API de notificación y la disponibilidad positiva del portal; no se ha consultado ni reservado ninguna cita durante las pruebas.

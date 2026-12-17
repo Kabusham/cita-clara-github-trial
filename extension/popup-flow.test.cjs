@@ -5,12 +5,12 @@ const fs=require("node:fs");
 const path=require("node:path");
 const crypto=require("node:crypto");
 const recordId="dcd7a141-0199-4bf1-9e90-e1d6a4ed6523";
-function harness(real=false){
+function harness(real=false,initial=null){
   const nodes={};
   function el(){return {value:"",textContent:"",checked:false,hidden:false,dataset:{},children:[],listeners:{},addEventListener(k,f){this.listeners[k]=f},replaceChildren(){this.children=[];this.value=""},append(o){if(!this.children.length)this.value=o.value;this.children.push(o)}}}
   const html=fs.readFileSync(path.join(__dirname,"popup.html"),"utf8");
   for(const [,id] of html.matchAll(/\bid="([^"]+)"/g))nodes[id]=el();
-  const data={};let active={id:1,mode:"panel"},staged=null,filled=[],opened=[],focused=[],stageState="STAGED",tones=0,peaks=[],closed=0;
+  const data=initial?.data?JSON.parse(JSON.stringify(initial.data)):{};let active=initial?.active??{id:1,mode:"panel"},staged=null,filled=[],opened=[],focused=[],stageState="STAGED",tones=0,peaks=[],closed=0;
   const host="icp.administracionelectronica.gob.es",profile=real?{nie:"X0000000T",name:"Persona de prueba",nationality:"Marruecos",testOnly:false,realLocal:true,recordId,criteria:{province:"Vizcaya / Bizkaia",city:"Cualquier localidad",office:"Cualquier oficina (1)",procedure:"POLICÍA - TOMA DE HUELLAS",anyOffice:true}}:{nie:"DEMO-NIE",name:"Persona demo",nationality:"Marruecos",testOnly:true,recordId};
   const fields={nie:{index:0,label:"NIE",kind:"text"},name:{index:1,label:"Nombre y apellidos",kind:"text"},nationality:{index:2,label:"País de nacionalidad",kind:"select",options:[{index:1,label:"Marruecos"}]}};
   class AudioContext{
@@ -42,13 +42,13 @@ function harness(real=false){
       if(real&&active.mode==="criteria-done")return [{documentId:"fixture-document",result:{state:"FORM_READY",fields:[{index:0,label:"Provincia",kind:"select",selectedIndex:2,options:[{index:1,label:"Madrid"},{index:2,label:"Bizkaia"}]}],batch:null,demo:false,official:true,host}}];
       if(real&&active.mode==="criteria")return [{documentId:"fixture-document",result:{state:"FORM_READY",fields:[{index:0,label:"Provincia",kind:"select",options:[{index:1,label:"Madrid"},{index:2,label:"Bizkaia"}]}],batch:null,demo:false,official:true,host}}];
       if(active.mode==="form")return [{documentId:"fixture-document",result:{state:"FORM_READY",fields:Object.values(fields),batch:fields,demo:!real,...(real?{official:true,host}:{})}}];
-      if(real&&["available","empty","blocked","options","clave","no-clave"].includes(active.mode))return [{documentId:"real-result-document",result:{state:({available:"POSSIBLE_SLOTS",empty:"NO_SLOTS",blocked:"ACCESS_REJECTED",options:"MANUAL_OPTIONS",clave:"CLAVE_SLOTS_INDICATED","no-clave":"NO_SLOTS_WITHOUT_CLAVE"})[active.mode],fields:[],demo:false,official:true,host}}];
+      if(real&&["available","empty","blocked","options","clave","no-clave"].includes(active.mode)){if(target.documentIds&&target.documentIds[0]!=="real-result-document")throw Error("stale document");return [{documentId:"real-result-document",result:{state:({available:"POSSIBLE_SLOTS",empty:"NO_SLOTS",blocked:"ACCESS_REJECTED",options:"MANUAL_OPTIONS",clave:"CLAVE_SLOTS_INDICATED","no-clave":"NO_SLOTS_WITHOUT_CLAVE"})[active.mode],fields:[],demo:false,official:true,host}}]}
       if(active.mode==="available")return [{result:{state:"DEMO_SLOTS_FOUND",fields:[],demo:true}}];
       if(active.mode==="empty")return [{result:{state:"DEMO_NO_SLOTS",fields:[],demo:true}}];
       throw Error("unexpected fixture");
     }}
   }});
-  for(const file of ["profile.js","observations.js","portal.js","popup.js"])vm.runInContext(fs.readFileSync(path.join(__dirname,file),"utf8"),ctx);
+  for(const file of ["profile.js","observations.js","portal.js","watch.js","popup.js"])vm.runInContext(fs.readFileSync(path.join(__dirname,file),"utf8"),ctx);
   return {nodes,data,click:id=>nodes[id].listeners.click(),tab:(id,mode)=>active={id,mode},staged:()=>staged,filled:()=>filled,opened:()=>opened,focused:()=>focused,setStage:v=>stageState=v,tones:()=>tones,peaks:()=>peaks,closed:()=>closed};
 }
 test("popup flow prepares, fills, recognizes, sounds and stages one synthetic observation",async()=>{
@@ -235,4 +235,45 @@ test("combined return preserves pending result when panel is locked, busy or acc
     assert.equal(h.staged().recordId,recordId);
     assert.equal(h.data.citaClaraDemoResult,undefined);
   }
+});
+
+test("auto reader is expressly enabled and armed only after verified real profile fill",async()=>{
+  const h=harness(true);await new Promise(r=>setImmediate(r));
+  assert.equal(h.nodes["auto-read-enabled"].checked,false);
+  h.nodes["auto-read-enabled"].checked=true;
+  await h.nodes["auto-read-enabled"].listeners.change();
+  await h.click("import-open");h.tab(7,"form");await h.click("inspect");
+  h.nodes["batch-consent"].checked=true;await h.click("fill-batch");
+  assert.equal(h.data.citaClaraPassiveWatch.attemptId,h.data.citaClaraDemoAttempt.attemptId);
+  assert.equal(h.data.citaClaraPassiveWatch.sourceDocument,"fixture-document");
+  assert.ok(!JSON.stringify(h.data.citaClaraPassiveWatch).includes("X0000000T"));
+  h.nodes["auto-read-enabled"].checked=false;await h.nodes["auto-read-enabled"].listeners.change();
+  assert.equal(h.data.citaClaraPassiveWatch,undefined);
+  const demo=harness();await new Promise(r=>setImmediate(r));
+  demo.nodes["auto-read-enabled"].checked=true;await demo.nodes["auto-read-enabled"].listeners.change();
+  await demo.click("import-profile");demo.tab(7,"form");await demo.click("inspect");
+  demo.nodes["batch-consent"].checked=true;await demo.click("fill-batch");
+  assert.equal(demo.data.citaClaraPassiveWatch,undefined);
+});
+
+test("reopening popup displays detected result automatically but does not link until confirmed",async()=>{
+  const h=harness(true);await new Promise(r=>setImmediate(r));
+  h.nodes["auto-read-enabled"].checked=true;await h.nodes["auto-read-enabled"].listeners.change();
+  await h.click("import-open");h.tab(7,"form");await h.click("inspect");
+  h.nodes["batch-consent"].checked=true;await h.click("fill-batch");
+  const w=h.data.citaClaraPassiveWatch;
+  Object.assign(w,{state:"CLAVE_SLOTS_INDICATED",observedAt:Date.now(),resultDocument:"real-result-document"});
+  const reopened=harness(true,{data:h.data,active:{id:7,mode:"clave"}});
+  await new Promise(r=>setImmediate(r));
+  assert.match(reopened.nodes.status.textContent,/Sin citas para reserva sin Cl@ve/);
+  assert.equal(reopened.nodes["real-confirmation"].hidden,false);
+  assert.equal(reopened.nodes["real-consent"].checked,false);
+  assert.equal(reopened.staged(),null);assert.equal(reopened.tones(),0);
+  assert.equal(reopened.data.citaClaraDemoResult,undefined);
+  reopened.nodes["real-consent"].checked=true;await reopened.click("confirm-return");
+  assert.equal(reopened.staged().state,"CLAVE_SLOTS_INDICATED");
+  const stale=harness(true,{data:{...h.data,citaClaraPassiveWatch:{...w,resultDocument:"stale"}},active:{id:7,mode:"clave"}});
+  await new Promise(r=>setImmediate(r));
+  assert.equal(stale.nodes["real-confirmation"].hidden,true);
+  assert.equal(stale.staged(),null);
 });

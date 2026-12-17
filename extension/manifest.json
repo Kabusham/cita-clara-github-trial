@@ -1,15 +1,20 @@
 {
   "manifest_version": 3,
   "name": "Cita Clara – Asistente local",
-  "version": "0.7.0",
-  "description": "Asistencia manual para el portal oficial de citas. No reserva ni ejecuta búsquedas automáticas.",
+  "version": "0.9.0",
+  "description": "Asistencia local y lectura de resultados de páginas abiertas manualmente. No reserva ni ejecuta búsquedas automáticas.",
   "permissions": [
     "activeTab",
     "scripting",
-    "storage"
+    "storage",
+    "notifications",
+    "alarms"
   ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Cita Clara"
+  },
+  "background": {
+    "service_worker": "background.js"
   }
 }

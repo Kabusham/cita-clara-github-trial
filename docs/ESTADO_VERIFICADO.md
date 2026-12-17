@@ -80,3 +80,12 @@ El usuario confirmó la apertura de ICP+ desde la importación combinada, el ava
 ### Versión de desarrollo 0.8.0
 
 A petición del usuario, no se integra Cl@ve ni certificados digitales. El panel real añade una cola de recordatorios locales explícitos por cliente NIE, configurable a 10, 15, 30 o 60 minutos; el seguimiento queda cifrado con el expediente existente. El temporizador no realiza peticiones al portal. Los estados de rechazo, error, verificación, desconocido o posible disponibilidad suspenden el recordatorio hasta revisión manual. El aviso sonoro opcional es exclusivamente de revisión pendiente; no señala disponibilidad. La extensión 0.7.0 permanece sin cambios. Pasan 66 pruebas Node; las pruebas Chromium nuevas y anteriores no se ejecutaron por falta del binario Chromium. Pendiente de comprobación de la interfaz y audio en el equipo del usuario.
+
+
+### Confirmación del usuario 0.8.0 — 17/12/2026
+
+El usuario confirmó la nueva interfaz del panel, activó el seguimiento de una ficha real con intervalo de diez minutos y vio un expediente en la cola pendiente de revisión. Confirmó que oyó el sonido del recordatorio local. No fue una señal de cita ni una comprobación periódica del portal.
+
+### Versión de desarrollo 0.9.0
+
+Se incorpora lectura pasiva y opcional del DOM al completar la navegación manual tras rellenar una ficha real. Una sola pestaña, mismo origen, intento vinculado vigente, máximo 15 minutos; se detiene al primer resultado reconocido, pérdida de acceso o invalidación. El service worker no genera tráfico al portal ni envía formularios. Notificación nativa solo ante posibilidad provisional de cita con fecha/hora visibles, no ante aviso de Cl@ve, error o ausencia. El sonido depende del sistema. El resultado se muestra al abrir el popup únicamente tras volver a verificar el documento exacto; se conserva la confirmación y guardado explícitos. El motor y panel 0.8.0 se mantienen sin cambios. 75 pruebas Node pasan; falta comprobar service worker y notificación en Chrome real y una señal positiva real. La consulta periódica automática no está implementada: en la documentación oficial consultada no se localizó una interfaz pública documentada de disponibilidad de ICP+.

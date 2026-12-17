@@ -46,6 +46,18 @@ const PROFILE_KEY="citaClaraPendingProfile",ATTEMPT_KEY="citaClaraDemoAttempt",R
 const readSession=async key=>(await chrome.storage.session.get(key))[key];
 const writeSession=(key,value)=>chrome.storage.session.set({[key]:value});
 const observationStatus=s=>$("observation-status").textContent=s;
+const autoReadStatus=s=>$("auto-read-status").textContent=s;
+$("auto-read-enabled").addEventListener("change",()=>action(async()=>{
+  const enabled=$("auto-read-enabled").checked;
+  await writeSession(WATCH_PREF,enabled);
+  if(!enabled)await chrome.storage.session.remove(WATCH_KEY);
+  autoReadStatus(enabled?"Lista para la próxima ficha real. جاهز للبطاقة التالية.":"Lectura automática desactivada.");
+}));
+readSession(WATCH_PREF).then(enabled=>{
+  $("auto-read-enabled").checked=enabled===true;
+  if(enabled===true)autoReadStatus("Lista para la próxima ficha real. جاهز للبطاقة التالية.");
+}).catch(()=>{});
+
 async function pendingResult(){
   const entry=await readSession(RESULT_KEY);
   if(entry&&!isRecent(entry.at)){await chrome.storage.session.remove(RESULT_KEY);return null}
@@ -205,21 +217,23 @@ function commandFor(f){return {index:f.index,label:f.label,kind:f.kind}}
 async function action(fn){
   if(busy)return;
   busy=true;
-  const ids=["open","inspect","fill","fill-batch","import-profile","import-open","discard-profile","send-result","discard-result","test-sound","confirm-real","confirm-return","apply-criterion"];
+  const ids=["auto-read-enabled","open","inspect","fill","fill-batch","import-profile","import-open","discard-profile","send-result","discard-result","test-sound","confirm-real","confirm-return","apply-criterion"];
   ids.forEach(id=>$(id).disabled=true);
   try{await fn()}
   catch{clear();status("No se pudo completar la acción. Revisa la pestaña activa e inténtalo de nuevo manualmente.")}
   finally{busy=false;ids.forEach(id=>$(id).disabled=false)}
 }
 $("open").addEventListener("click",()=>action(async()=>{clear();await chrome.tabs.create({url:OFFICIAL_URL})}));
-$("inspect").addEventListener("click",()=>{
+function inspectPage(watch=null){
   if(busy)return;
-  const audio=prepareAudio();
+  const audio=watch?null:prepareAudio();
   return action(async()=>{
   let alerted=false;
   try{
   clear();
-  const {result,tabId,documentId}=await run({mode:"inspect"});
+  const {result,tabId,documentId}=await run({mode:"inspect"},watch?.tabId,watch?.resultDocument);
+  if(watch&&result.state!==watch.state){autoReadStatus("La página cambió. Inspecciona manualmente. تغيرت الصفحة.");return}
+  if(watch)autoReadStatus("Resultado leído automáticamente. Revisa antes de vincular. تمت قراءة النتيجة تلقائيًا.");
   status(result.state);fields=result.fields||[];batch=result.batch||null;
   if(DEMO_STATES.includes(result.state)&&result.demo===true){
     await captureDemoResult(result,tabId);
@@ -277,7 +291,8 @@ $("inspect").addEventListener("click",()=>{
   }
   }finally{if(audio&&!alerted)audio.close().catch(()=>{})}
   });
-});
+}
+$("inspect").addEventListener("click",()=>inspectPage());
 $("apply-criterion").addEventListener("click",()=>action(async()=>{
   const suggestion=criteriaSuggestions[Number($("suggested-field").value)];
   if(!suggestion||inspectedTab===null||!inspectedDocument||!criteriaProfile)return;
@@ -329,6 +344,14 @@ $("fill-batch").addEventListener("click",()=>action(async()=>{
   if(result.state==="BATCH_FILLED")await chrome.storage.session.remove(PROFILE_KEY);
   if(result.state==="BATCH_FILLED"&&attempt&&(wasDemo||result.official===true&&result.demo===false&&result.host===attempt.host)){
     await writeSession(ATTEMPT_KEY,{...attempt,...(!wasDemo&&sourcePanel?{panelTarget:sourcePanel}:{})});
+    if(!wasDemo&&$("auto-read-enabled").checked){
+      const watch=makeWatch(attempt,documentId);
+      if(watch){
+        await writeSession(WATCH_KEY,watch);
+        autoReadStatus("Lectura lista: continúa en esta pestaña. البطاقة جاهزة للقراءة التلقائية.");
+      }
+    }
+
     observationStatus(wasDemo?"Ficha de práctica vinculada. Elige un resultado simulado en el formulario.":"Ficha real vinculada durante 15 minutos. Verifica los datos en ICP+ y continúa manualmente.");
     profileStatus("Ficha utilizada y eliminada de la memoria temporal. البطاقة استُخدمت.");
   }else if(result.state==="BATCH_FILLED"){
@@ -338,3 +361,17 @@ $("fill-batch").addEventListener("click",()=>action(async()=>{
     profileStatus("La ficha sigue disponible. Inspecciona de nuevo y verifica los campos. البطاقة ما زالت محفوظة.");
   }
 }));
+
+// Resume the passive result only in the same tab, attempt and exact document.
+// No alert replay, no automatic linking or navigation.
+(async()=>{
+  const w=await readSession(WATCH_KEY);
+  if(!w)return;
+  if(!liveWatch(w,await readSession(ATTEMPT_KEY))){
+    await chrome.storage.session.remove(WATCH_KEY);return;
+  }
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+  if(tab?.id!==w.tabId)return;
+  if(w.state&&w.resultDocument)await inspectPage(w);
+  else autoReadStatus("Lectura lista: continúa en esta pestaña. البطاقة جاهزة للقراءة التلقائية.");
+})().catch(()=>autoReadStatus("No se pudo leer el resultado automático. Inspecciona manualmente."));

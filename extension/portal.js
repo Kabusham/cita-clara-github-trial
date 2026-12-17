@@ -30,7 +30,7 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
   // Positive production detection is provisional: require an exact visible heading AND
   // a visible, enabled appointment choice containing both a date and time.
   // Never infer availability from "Solicitar cita", explanatory prose, or page title alone.
-  if(!demo&&command.mode==="inspect"){
+  if(!demo&&["inspect","observe"].includes(command.mode)){
     const headings=[...doc.querySelectorAll("h1,h2,h3,h4,legend")].filter(visible);
     const heading=headings.some(e=>/^(?:citas disponibles|selecciona(?:r)? (?:una )?cita|seleccione (?:una )?cita|seleccion de cita)$/.test(normalize(e.innerText)));
     const dateTime=s=>/\b(?:[0-3]?\d[/-][01]?\d[/-](?:20)?\d{2}|20\d{2}-[01]\d-[0-3]\d)\b/.test(s)&&/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(s);
@@ -38,6 +38,8 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
     const datedChoice=choices.some(e=>e.tagName==="SELECT"?[...e.options].some(o=>!o.disabled&&!o.parentElement?.disabled&&o.value&&dateTime(o.text||"")):dateTime([...(e.labels||[])].map(x=>x.innerText).join(" ")));
     if(heading&&datedChoice)return stop("POSSIBLE_SLOTS");
   }
+  // Passive reads never return field metadata or values, and never write.
+  if(command.mode==="observe")return stop("NO_SIGNAL");
   const candidates=[...doc.querySelectorAll('select,input[type="text"],input[type="tel"],input[type="email"],input:not([type])')].filter(e=>visible(e)&&!e.disabled&&!e.readOnly);
   const fields=candidates.flatMap((e,index)=>{
     const ariaRefs=(e.getAttribute("aria-labelledby")||"").split(/\s+/).filter(Boolean).map(id=>doc.getElementById?.(id)?.innerText||"").join(" ").trim();

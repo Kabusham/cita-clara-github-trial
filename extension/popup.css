@@ -14,3 +14,5 @@
 #criteria button{width:100%;margin-top:8px}
 
 #transfer .secondary{background:#eef4f7;color:#143c57;border:1px solid #b5c5ce}.sound-settings{margin-top:10px;border-top:1px solid #d5dee6;padding-top:8px}.sound-settings summary{cursor:pointer;font-size:12px;color:#143c57;font-weight:600}#real-confirmation{border-top:1px solid #d5dee6;padding-top:6px}#real-confirmation .consent{font-size:12px;display:flex;align-items:flex-start;gap:7px}#real-confirmation .consent input{margin-top:3px;flex-shrink:0}
+
+#auto-reader{border:1px solid #c6dbe8;border-radius:8px;padding:10px;margin-top:12px;background:white}#auto-reader .sound-option{display:flex;align-items:center;gap:7px;margin:0 0 5px}#auto-reader input{width:auto}#auto-reader small,#auto-read-status{font-size:12px;color:#46596b}#auto-read-status{margin:6px 0 0}
