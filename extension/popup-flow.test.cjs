@@ -33,7 +33,7 @@ function harness(real=false){
         return [{result:{state:"BATCH_FILLED",...(real?{official:true,demo:false,host}:{})}}];
       }
       if(active.mode==="form")return [{documentId:"fixture-document",result:{state:"FORM_READY",fields:Object.values(fields),batch:fields,demo:!real,...(real?{official:true,host}:{})}}];
-      if(real&&["available","empty","blocked","options"].includes(active.mode))return [{documentId:"real-result-document",result:{state:({available:"POSSIBLE_SLOTS",empty:"NO_SLOTS",blocked:"ACCESS_REJECTED",options:"MANUAL_OPTIONS"})[active.mode],fields:[],demo:false,official:true,host}}];
+      if(real&&["available","empty","blocked","options","clave","no-clave"].includes(active.mode))return [{documentId:"real-result-document",result:{state:({available:"POSSIBLE_SLOTS",empty:"NO_SLOTS",blocked:"ACCESS_REJECTED",options:"MANUAL_OPTIONS",clave:"CLAVE_SLOTS_INDICATED","no-clave":"NO_SLOTS_WITHOUT_CLAVE"})[active.mode],fields:[],demo:false,official:true,host}}];
       if(active.mode==="available")return [{result:{state:"DEMO_SLOTS_FOUND",fields:[],demo:true}}];
       if(active.mode==="empty")return [{result:{state:"DEMO_NO_SLOTS",fields:[],demo:true}}];
       throw Error("unexpected fixture");
@@ -116,7 +116,7 @@ test("real flow links only after explicit confirmation and saves in real vault, 
 test("real absence, rejected access and manual options do not activate the sound",async()=>{
   const h=harness(true);await new Promise(r=>setImmediate(r));
   h.nodes["real-sound-enabled"].checked=true;h.nodes["sound-enabled"].checked=true;
-  for(const mode of ["empty","blocked","options"]){h.tab(7,mode);await h.click("inspect")}
+  for(const mode of ["empty","blocked","options","clave","no-clave"]){h.tab(7,mode);await h.click("inspect")}
   assert.equal(h.tones(),0);assert.equal(h.data.citaClaraDemoResult,undefined);
 });
 

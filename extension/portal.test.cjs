@@ -119,3 +119,13 @@ test("positive signal is provisional and requires both visible heading and dated
   }
   env.document.body.innerText="";heading.hidden=true;assert.equal(portalAction({mode:"inspect"},env).state,"REVIEW_MANUALLY");
 });
+test("ICP+ no slots without Cl@ve is not global unavailability; positive notice is conditional",()=>{
+  const base="En este momento no hay citas disponibles para la reserva sin Cl@ve.";
+  const notice="TIENEN A SU DISPOSICIÓN MEDIANTE EL USO DE CL@VE, CITAS DISPONIBLES PARA SU RESERVA.";
+  assert.equal(portalAction({mode:"inspect"},fake(base+"\n"+notice)).state,"CLAVE_SLOTS_INDICATED");
+  assert.equal(portalAction({mode:"inspect"},fake(base)).state,"NO_SLOTS_WITHOUT_CLAVE");
+  assert.equal(portalAction({mode:"inspect"},fake(base+"\nNO "+notice)).state,"NO_SLOTS_WITHOUT_CLAVE");
+  assert.equal(portalAction({mode:"inspect"},fake(base+"\nPuede usar Cl@ve")).state,"NO_SLOTS_WITHOUT_CLAVE");
+  assert.equal(portalAction({mode:"inspect"},fake("No hay citas disponibles")).state,"NO_SLOTS");
+  assert.equal(portalAction({mode:"inspect"},fake(base+"\n"+notice+"\nCAPTCHA")).state,"NEEDS_ACTION");
+});

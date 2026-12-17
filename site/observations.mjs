@@ -8,7 +8,9 @@ export const demoStateLabels=Object.freeze({
 });
 export const realStateLabels=Object.freeze({
   POSSIBLE_SLOTS:"Posibles citas disponibles — por verificar",
-  NO_SLOTS:"Sin citas según la página",
+  CLAVE_SLOTS_INDICATED:"Sin citas sin Cl@ve; el portal indica disponibilidad con Cl@ve (fecha no verificada)",
+  NO_SLOTS_WITHOUT_CLAVE:"Sin citas sin Cl@ve; con Cl@ve no comprobado",
+  NO_SLOTS:"Sin citas según la página (alcance no especificado)",
   ERROR_TECNICO:"Error técnico del portal",
   NEEDS_ACTION:"Verificación humana necesaria",
   ACCESS_REJECTED:"Acceso rechazado",

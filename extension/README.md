@@ -1,4 +1,4 @@
-# Cita Clara 2.0 — extensión local 0.5.1
+# Cita Clara 2.0 — extensión local 0.5.2
 
 Primera fase, independiente del monitor en GitHub. No modifica la web ni el almacén cifrado existente.
 
@@ -65,3 +65,7 @@ Pruebas: `node --test extension/*.test.cjs local-engine/*.test.mjs site/*.test.m
 ## 0.5.1 — Corrección de transferencia
 
 La ficha temporal permanece disponible durante los cinco minutos originales aunque el usuario inspeccione el formulario varias veces o cierre y reabra el popup. Se consume solo tras una escritura de los tres campos verificada, o se elimina al caducar, descartarla o sustituirla por otra importación válida. Una importación fallida, por ejemplo desde ICP+, no borra una ficha anterior válida. La inspección repetida del formulario no elimina un intento recién vinculado. El botón de importación explica qué pestaña debe estar activa, y se muestran errores diferenciados. 47 pruebas Node pasan. No se requiere actualizar ni reiniciar el motor de 0.5.0; solo la extensión. Pendiente de comprobación en el navegador del usuario.
+
+## 0.5.2 — Observación de resultados con y sin Cl@ve
+
+Una prueba real del usuario en ICP+ mostró ausencia de citas para reserva sin Cl@ve, junto a un aviso de que hay citas mediante Cl@ve. Ahora se distinguen NO_SLOTS_WITHOUT_CLAVE y CLAVE_SLOTS_INDICATED, separados de NO_SLOTS general y POSSIBLE_SLOTS (opción concreta de fecha y hora). El aviso de Cl@ve no activa el sonido de disponibilidad concreta ni afirma que se pueda reservar una cita determinada. Se conserva el historial legado sin reinterpretar registros antiguos. Actualiza extensión **y** motor/panel juntos para que acepten los estados añadidos. 50 pruebas Node pasan; falta validar la nueva clasificación en el navegador real.

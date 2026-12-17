@@ -12,6 +12,8 @@ const messages={
   ACCESS_REJECTED:"Acceso rechazado. No reintentar automáticamente. تم رفض الاتصال",
   NEEDS_ACTION:"Verificación humana: continúa tú en el portal. تحقق يدوي",
   POSSIBLE_SLOTS:"Posibles citas disponibles: comprueba las opciones en el portal. قد توجد مواعيد، تحقق منها بنفسك",
+  CLAVE_SLOTS_INDICATED:"Sin citas para reserva sin Cl@ve. El portal indica citas con Cl@ve; no se ha verificado una fecha. لا مواعيد بدون Cl@ve، والموقع يشير إلى مواعيد معها دون تأكيد تاريخ.",
+  NO_SLOTS_WITHOUT_CLAVE:"Sin citas para reserva sin Cl@ve. Disponibilidad con Cl@ve no comprobada. لا توجد مواعيد بدون Cl@ve، ولم تُفحص المواعيد معها.",
   NO_SLOTS:"La página muestra que no hay citas disponibles. لا توجد مواعيد بحسب الصفحة",
   FORM_READY:"Campos reconocidos. اختر الحقل",
   MANUAL_OPTIONS:"Opciones de la cita: continúa manualmente. اختر الإجراء بنفسك",
@@ -23,7 +25,7 @@ const messages={
   INVALID_ACTION:"Datos incompletos o no válidos. Verifica los datos. تحقق من البيانات"
 };
 let fields=[],batch=null,inspectedTab=null,inspectedDocument=null,busy=false,loadedProfile=null,inspectedHost=null,realCandidate=null;
-function status(s){$("status").textContent=messages[s]||s;$("status").dataset.demo=String(DEMO_STATES.includes(s));}
+function status(s){$("status").textContent=messages[s]||s;$("status").dataset.demo=String(DEMO_STATES.includes(s));$("status").dataset.clave=String(["CLAVE_SLOTS_INDICATED","NO_SLOTS_WITHOUT_CLAVE"].includes(s));}
 function clear(){
   fields=[];batch=null;inspectedTab=null;inspectedDocument=null;loadedProfile=null;inspectedHost=null;realCandidate=null;$("real-confirmation").hidden=true;$("real-consent").checked=false;
   $("editor").hidden=true;$("batch").hidden=true;$("value").value="";

@@ -18,6 +18,14 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
   if(/request rejected|access denied|unusual traffic|too many requests|demasiadas peticiones|acceso denegado|solicitud rechazada|\b429\b/.test(body))return stop("ACCESS_REJECTED");
   if(/captcha|verifica que eres humano|comprueba que eres humano|verify you are human/.test(body)||[...doc.querySelectorAll('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],input[name*="captcha" i]')].some(visible))return stop("NEEDS_ACTION");
   if(/se ha producido un error en el sistema|error interno del servidor|servicio temporalmente no disponible/.test(body))return stop("ERROR_TECNICO");
+  // Observed ICP+ message (17/12/2026): absence is limited to unauthenticated
+  // booking, and a separate notice may mention availability with Cl@ve.
+  // Neither message proves that any specific date/time can be booked.
+  if(!demo&&/no (?:hay|existen) citas disponibles para (?:la )?reserva sin cl(?:@|a)ve\b/.test(body)){
+    const lines=String(doc.body?.innerText||"").split(/[\r\n.!?]+/).map(normalize);
+    const claveNotice=lines.some(line=>/\b(?:tiene|tienen) a su disposicion mediante el uso de cl(?:@|a)ve[,;:]?\s+citas disponibles para su reserva\b/.test(line)&&!/\bno\s+(?:tiene|tienen)\b/.test(line));
+    return stop(claveNotice?"CLAVE_SLOTS_INDICATED":"NO_SLOTS_WITHOUT_CLAVE");
+  }
   if(/no (?:hay|existen) citas disponibles|no hay citas en este momento|no hay citas para el tramite/.test(body))return stop("NO_SLOTS");
   // Positive production detection is provisional: require an exact visible heading AND
   // a visible, enabled appointment choice containing both a date and time.

@@ -86,3 +86,15 @@ test("real staging is local-only, separates modes, checks pending inbox and stri
   input.value="";env.location.pathname="/panel/";assert.equal(stageRealObservation(entry,env).state,"WRONG_PANEL");
   env.location.pathname="/real-panel/";assert.equal(stageRealObservation({...entry,mode:"DEMO"},env).state,"INVALID_OBSERVATION");
 });
+test("Cl@ve signal may be linked and staged as a real conditional observation",()=>{
+  const {createRealAttempt,buildRealObservation,stageRealObservation}=require("./observations.js");
+  const host="icp.administracionelectronica.gob.es",now=Date.now();
+  const a=createRealAttempt({...profile,testOnly:false,realLocal:true},chosen,21,attemptId,host,now);
+  const input={value:"",dataset:{},dispatchEvent:()=>{input.dataset.accepted="yes"}};
+  const env={location:{origin:"http://127.0.0.1:8765",pathname:"/real-panel/"},document:{getElementById:id=>id==="workspace"?{hidden:false}:input},Event:class{}};
+  for(const state of ["CLAVE_SLOTS_INDICATED","NO_SLOTS_WITHOUT_CLAVE"]){
+    const entry=buildRealObservation(a,{state,official:true,demo:false,host},21,true,now);
+    assert.equal(entry.state,state);
+    input.value="";assert.equal(stageRealObservation(entry,env).state,"STAGED");
+  }
+});

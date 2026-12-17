@@ -35,3 +35,13 @@ test("real results only attach to real records in real mode, never as a demo or 
   assert.equal(attachObservation({...result,state:"RESERVATION_CONFIRMED"},realRecords,101,"REAL").state,"INVALID");
   assert.equal(attachObservation(raw,realRecords,101).state,"MISSING_RECORD");
 });
+test("Cl@ve observations retain their conditional meaning in real history without crossing into demo",()=>{
+  const realRecords=[{id:id2,mode:"REAL"}];
+  for(const state of ["CLAVE_SLOTS_INDICATED","NO_SLOTS_WITHOUT_CLAVE"]){
+    const result={...raw,mode:"REAL",state};
+    const saved=attachObservation(result,realRecords,101,"REAL");
+    assert.equal(saved.state,"SAVED");
+    assert.equal(saved.records[0].observations[0].state,state);
+    assert.equal(attachObservation({...result,mode:"DEMO"},records,101).state,"INVALID");
+  }
+});

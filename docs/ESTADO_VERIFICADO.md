@@ -54,3 +54,9 @@ El usuario confirmó que oyó el aviso y mostró capturas de la detección posit
 ### Versión de desarrollo 0.5.0
 
 Nuevo panel real local separado del almacén ficticio. Puede recibir observaciones manuales de la extensión sobre ICP+ después de vincular una ficha y de confirmar personalmente solicitante y criterios. El aviso de posible disponibilidad tiene detector conservador y pruebas sintéticas; todavía no está verificado en una pantalla positiva del portal oficial. No se activa una búsqueda automática ni una reserva. 45 pruebas Node pasan en el entorno de desarrollo, incluyendo separación real/simulación y rechazo de señales ambiguas. Pendiente de prueba de navegador del usuario.
+
+### Confirmaciones 0.5.1 (17/12/2026)
+
+Las capturas del usuario muestran el registro real local, la importación de ficha, carga de NIE/nombre/nacionalidad en el popup sobre ICP+, reconocimiento de ausencia de citas para reserva sin Cl@ve, vinculación del resultado y entrega al panel real desbloqueado. El usuario confirmó la carga de los tres campos. El portal también mostraba un aviso de disponibilidad mediante Cl@ve; la extensión 0.5.1 todavía clasificaba la página como NO_SLOTS genérico. No se comprobó ninguna fecha reservable con Cl@ve ni se confirmó reserva. El guardado final del resultado en el panel real es una acción explícita del usuario; pendiente de confirmación visual.
+
+La versión 0.5.2 distingue los dos mensajes específicos de Cl@ve sin inferir una cita concreta, conserva las observaciones anteriores y pasa 50 pruebas locales.
