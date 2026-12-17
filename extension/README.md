@@ -1,4 +1,4 @@
-# Cita Clara 2.0 — extensión local 0.5.0
+# Cita Clara 2.0 — extensión local 0.5.1
 
 Primera fase, independiente del monitor en GitHub. No modifica la web ni el almacén cifrado existente.
 
@@ -61,3 +61,7 @@ Actualiza **la extensión y el motor local** desde la misma descarga. Cierra el 
 5. Ante CAPTCHA o rechazo, detén la prueba. No se pulsa Solicitar cita, no se envía un formulario, no se automatizan consultas ni reservas. La observación no es una cita reservada ni confirma disponibilidad actual.
 
 Pruebas: `node --test extension/*.test.cjs local-engine/*.test.mjs site/*.test.mjs` (45 pruebas; escenarios positivos oficiales sintéticos, no conexión en vivo). La rama principal y el Site privado no cambian.
+
+## 0.5.1 — Corrección de transferencia
+
+La ficha temporal permanece disponible durante los cinco minutos originales aunque el usuario inspeccione el formulario varias veces o cierre y reabra el popup. Se consume solo tras una escritura de los tres campos verificada, o se elimina al caducar, descartarla o sustituirla por otra importación válida. Una importación fallida, por ejemplo desde ICP+, no borra una ficha anterior válida. La inspección repetida del formulario no elimina un intento recién vinculado. El botón de importación explica qué pestaña debe estar activa, y se muestran errores diferenciados. 47 pruebas Node pasan. No se requiere actualizar ni reiniciar el motor de 0.5.0; solo la extensión. Pendiente de comprobación en el navegador del usuario.

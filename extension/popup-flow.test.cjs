@@ -25,7 +25,7 @@ function harness(real=false){
     tabs:{query:async()=>[{id:active.id}],create:async()=>{}},
     scripting:{executeScript:async({target,func,args})=>{
       assert.equal(target.tabId,active.id);
-      if(func.name==="readPreparedProfile")return [{result:{state:"PROFILE_READY",profile}}];
+      if(func.name==="readPreparedProfile")return [{result:active.mode==="panel"?{state:"PROFILE_READY",profile}:{state:"WRONG_PANEL"}}];
       if(func.name==="stageDemoObservation"||func.name==="stageRealObservation"){staged=JSON.parse(JSON.stringify(args[0]));return [{result:{state:"STAGED"}}]}
       if(args[0].mode==="fill_batch"){
         assert.equal(args[0].confirmed,true);
@@ -118,4 +118,34 @@ test("real absence, rejected access and manual options do not activate the sound
   h.nodes["real-sound-enabled"].checked=true;h.nodes["sound-enabled"].checked=true;
   for(const mode of ["empty","blocked","options"]){h.tab(7,mode);await h.click("inspect")}
   assert.equal(h.tones(),0);assert.equal(h.data.citaClaraDemoResult,undefined);
+});
+
+test("real card survives repeated inspection, mistaken import in ICP+, then is consumed on successful fill",async()=>{
+  const h=harness(true);await new Promise(r=>setImmediate(r));
+  await h.click("import-profile");
+  h.tab(7,"form");await h.click("inspect");
+  assert.equal(h.nodes["batch-nie"].value,"X0000000T");
+  assert.equal(h.data.citaClaraPendingProfile.profile.recordId,recordId);
+  await h.click("import-profile");
+  assert.match(h.nodes["profile-status"].textContent,/La ficha anterior sigue disponible/);
+  assert.equal(h.nodes["batch-nie"].value,"X0000000T");
+  assert.equal(h.data.citaClaraPendingProfile.profile.recordId,recordId);
+  await h.click("inspect");
+  assert.equal(h.nodes["batch-nie"].value,"X0000000T");
+  assert.equal(h.nodes["batch-name"].value,"Persona de prueba");
+  h.nodes["batch-consent"].checked=true;await h.click("fill-batch");
+  assert.equal(h.data.citaClaraPendingProfile,undefined);
+  assert.equal(h.data.citaClaraDemoAttempt.mode,"REAL");
+  await h.click("inspect");
+  assert.equal(h.data.citaClaraDemoAttempt.mode,"REAL");
+  assert.match(h.nodes["profile-status"].textContent,/Ficha ya rellenada/);
+});
+test("expired imported profile cannot be filled or linked even if popup stayed open",async()=>{
+  const h=harness(true);await new Promise(r=>setImmediate(r));
+  await h.click("import-profile");h.tab(7,"form");await h.click("inspect");
+  h.data.citaClaraPendingProfile.at=Date.now()-300001;
+  h.nodes["batch-consent"].checked=true;await h.click("fill-batch");
+  assert.equal(h.data.citaClaraDemoAttempt,undefined);
+  assert.equal(h.data.citaClaraPendingProfile,undefined);
+  assert.match(h.nodes["profile-status"].textContent,/caducó/);
 });

@@ -141,19 +141,26 @@ $("import-profile").addEventListener("click",()=>action(async()=>{
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   if(!tab?.id)return;
   if(await pendingResult()){profileStatus("Envía o descarta el resultado anterior antes de importar otra ficha.");return}
-  await chrome.storage.session.remove([PROFILE_KEY,ATTEMPT_KEY]);
-  clear();
   const [execution]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:readPreparedProfile});
   const result=execution.result;
-  if(result.state!=="PROFILE_READY"){profileStatus("Abre el panel y prepara una ficha NIE primero. افتح بطاقة العميل أولاً");return}
+  if(result.state!=="PROFILE_READY"){
+    const retained=await pendingProfile();
+    const why=result.state==="WRONG_PANEL"?"Importa desde el panel de clientes, no desde ICP+. استورد من لوحة العملاء وليس موقع الحكومة.":result.state==="INVALID_PROFILE"?"La ficha no cumple los requisitos (NIE, nombre, nacionalidad). Revisa la ficha en el panel.":"Prepara la ficha en el panel y vuelve a pulsar Importar antes de 2 minutos.";
+    profileStatus(why+(retained?" La ficha anterior sigue disponible. البطاقة السابقة ما زالت محفوظة.":""));
+    return;
+  }
   clear();
+  await chrome.storage.session.remove(ATTEMPT_KEY);
   await chrome.storage.session.set({[PROFILE_KEY]:{at:Date.now(),profile:result.profile}});
   profileStatus("Ficha importada. Cambia a la pestaña del formulario y pulsa Inspeccionar página. Caduca en 5 minutos.");
 }));
 $("discard-profile").addEventListener("click",()=>action(async()=>{
   await chrome.storage.session.remove([PROFILE_KEY,ATTEMPT_KEY]);clear();profileStatus("Ficha eliminada.");
 }));
-pendingProfile().then(entry=>{if(entry)profileStatus("Ficha temporal lista. Inspecciona el formulario.")}).catch(()=>profileStatus("No se pudo leer la ficha temporal."));
+pendingProfile().then(async entry=>{
+  if(entry)profileStatus("Ficha temporal lista. Pulsa Inspeccionar página en el formulario. البطاقة جاهزة للفحص.");
+  else if(isRecent((await readSession(ATTEMPT_KEY))?.at))profileStatus("Ficha vinculada a un intento reciente; continúa en la misma pestaña.");
+}).catch(()=>profileStatus("No se pudo leer la ficha temporal."));
 function option(parent,value,text){const o=document.createElement("option");o.value=String(value);o.textContent=text;parent.append(o)}
 function showField(){
   const f=fields[Number($("field").value)];
@@ -198,7 +205,7 @@ $("inspect").addEventListener("click",()=>{
     }else observationStatus("Resultado real sin intento vinculado. Puedes leerlo, pero no se asociará a un cliente.");
     return;
   }
-  if(batch){await chrome.storage.session.remove(ATTEMPT_KEY);inspectedHost=result.host||null;}
+  if(batch){inspectedHost=result.host||null;}
   if(fields.length){
     inspectedTab=tabId;inspectedDocument=documentId||null;
     fields.forEach((f,i)=>option($("field"),i,f.label));$("editor").hidden=false;showField();
@@ -210,12 +217,14 @@ $("inspect").addEventListener("click",()=>{
     const entry=await pendingProfile();
     if(entry){
       const p=entry.profile;
-      await chrome.storage.session.remove(PROFILE_KEY);
       if(!canUseProfile(p,result.demo)){profileStatus("La ficha no corresponde a este entorno. Usa las fichas de prueba solo en el formulario de prueba y las reales solo en ICP+.");return}
       loadedProfile=p;$("batch-nie").value=p.nie;$("batch-name").value=p.name;
       const i=findNationality(batch.nationality.options,p.nationality);
       if(i>=0)$("batch-nationality").value=String(i);
       profileStatus(i>=0?"Ficha cargada. Revisa los tres datos y confirma.":"Ficha cargada. Selecciona la nacionalidad manualmente.");
+    }else{
+      const a=await readSession(ATTEMPT_KEY);
+      profileStatus(a&&a.tabId===tabId&&isRecent(a.at)?"Ficha ya rellenada en esta pestaña. Revisa el formulario y continúa manualmente.":"Sin ficha importada. Vuelve al panel y prepara la ficha. لا توجد بطاقة مستوردة.");
     }
   }
   }finally{if(audio&&!alerted)audio.close().catch(()=>{})}
@@ -228,6 +237,7 @@ $("fill").addEventListener("click",()=>action(async()=>{
   if(f.kind==="select"){const o=f.options[Number($("option").value)];if(!o)return;cmd.optionIndex=o.index;cmd.optionLabel=o.label}
   else{cmd.value=$("value").value.trim();if(!cmd.value){status("Escribe un dato antes de rellenar.");return}}
   const tab=inspectedTab,documentId=inspectedDocument;
+  await chrome.storage.session.remove(ATTEMPT_KEY);
   clear();const {result}=await run(cmd,tab,documentId);status(result.state);
 }));
 $("fill-batch").addEventListener("click",()=>action(async()=>{
@@ -235,6 +245,12 @@ $("fill-batch").addEventListener("click",()=>action(async()=>{
   const nie=$("batch-nie").value.trim(),name=$("batch-name").value.trim(),country=$("batch-nationality").value;
   const opt=country!==""?batch.nationality.options[Number(country)]:null;
   if(!nie||!name||!opt||!$("batch-consent").checked){status("Completa los tres campos y confirma la revisión de los datos. أكمل الحقول الثلاثة");return}
+  if(loadedProfile){
+    const fresh=await pendingProfile();
+    if(!fresh||JSON.stringify(fresh.profile)!==JSON.stringify(loadedProfile)){
+      clear();profileStatus("La ficha caducó o cambió. Vuelve a importarla desde el panel.");return;
+    }
+  }
   const cmd={mode:"fill_batch",confirmed:true,entries:{
     nie:{...commandFor(batch.nie),value:nie},
     name:{...commandFor(batch.name),value:name},
@@ -244,9 +260,17 @@ $("fill-batch").addEventListener("click",()=>action(async()=>{
   const wasDemo=loadedProfile?.testOnly===true;
   const chosen={nie,name,nationality:opt.label},id=crypto.randomUUID();
   const attempt=wasDemo?createDemoAttempt(loadedProfile,chosen,tab,id):createRealAttempt(loadedProfile,chosen,tab,id,inspectedHost);
+  await chrome.storage.session.remove(ATTEMPT_KEY);
   clear();const {result}=await run(cmd,tab,documentId);status(result.state);
+  if(result.state==="BATCH_FILLED")await chrome.storage.session.remove(PROFILE_KEY);
   if(result.state==="BATCH_FILLED"&&attempt&&(wasDemo||result.official===true&&result.demo===false&&result.host===attempt.host)){
     await writeSession(ATTEMPT_KEY,attempt);
     observationStatus(wasDemo?"Ficha de práctica vinculada. Elige un resultado simulado en el formulario.":"Ficha real vinculada durante 15 minutos. Verifica los datos en ICP+ y continúa manualmente.");
-  }else if(wasDemo&&result.state==="BATCH_FILLED"){observationStatus("Datos modificados o ficha antigua: no se vinculará ningún resultado a un cliente.");}
+    profileStatus("Ficha utilizada y eliminada de la memoria temporal. البطاقة استُخدمت.");
+  }else if(result.state==="BATCH_FILLED"){
+    profileStatus("Campos rellenados sin vincular un expediente.");
+    observationStatus("Datos modificados o ficha no vinculada: no se asociará el resultado a un cliente.");
+  }else if(await pendingProfile()){
+    profileStatus("La ficha sigue disponible. Inspecciona de nuevo y verifica los campos. البطاقة ما زالت محفوظة.");
+  }
 }));
