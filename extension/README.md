@@ -1,4 +1,4 @@
-# Cita Clara 2.0 — extensión local 0.6.0
+# Cita Clara 2.0 — extensión local 0.7.0
 
 Primera fase, independiente del monitor en GitHub. No modifica la web ni el almacén cifrado existente.
 
@@ -80,3 +80,13 @@ Actualiza el motor local y la extensión desde la misma descarga. El almacén re
 4. La ficha real permanece disponible durante diez minutos desde la importación y se consume tras rellenar correctamente los tres datos del solicitante. El laboratorio mantiene cinco minutos y no importa los criterios reales. Se mantiene la confirmación de los tres campos y el flujo de observaciones manuales de 0.5.2.
 
 No se automatiza la navegación ni la búsqueda, no se pulsan botones de avance ni de reserva. No se han comprobado las coincidencias en las páginas reales de selección después de este cambio. Las 54 pruebas Node locales pasan, incluidas las nuevas comprobaciones de coincidencias exactas, ámbito local, caducidad y aplicación manual.
+
+## 0.7.0 — Menos pasos, mismo control manual
+
+Esta actualización solo necesita sustituir la extensión. El motor local de 0.6.0 y sus almacenes cifrados se mantienen sin cambios.
+
+- Prepara una ficha real en el panel. El botón «Importar ficha y abrir ICP+» importa la ficha válida y abre el portal oficial en una pestaña nueva, en una sola acción explícita. No abre el portal si falla la importación o la ficha es de práctica. Se conserva el botón de importación sin abrir el portal.
+- Al inspeccionar, la lista de opciones coincidentes omite las que ya están seleccionadas en el selector visible. Así, por ejemplo, el trámite pasa al primer lugar cuando la oficina correcta ya está seleccionada. No se pulsa ningún botón de avance o reserva.
+- En el resultado, revisa y marca la confirmación. «Vincular y volver al panel» comprueba de nuevo el resultado y, si el documento del panel original sigue abierto, desbloqueado y accesible, entrega la observación a ese panel y cambia a su pestaña. Pulsa allí «Guardar resultado recibido» para cifrar y guardar. «Solo vincular» mantiene el resultado temporal si prefieres seguir mirando ICP+. Si el panel original está ocupado, cerrado, bloqueado, recargado o sin permiso, el resultado sigue pendiente y se puede enviar desde el panel desbloqueado como antes.
+- No se añaden permisos. El identificador de pestaña y documento se conserva temporalmente en la sesión para localizar el panel; no se transfiere al historial ni al sitio oficial. La entrega solo contiene los identificadores aleatorios, el estado, el modo y la hora. Los ajustes de sonido se agrupan en una sección desplegable.
+- 59 pruebas Node locales pasan. El usuario verificó visualmente en 0.6.0 el circuito de provincia, oficina, trámite, datos, distinción Cl@ve y guardado cifrado. Los nuevos atajos de 0.7.0 aún no se han probado en Chrome en su equipo. No hay búsqueda periódica, envío automático de solicitudes ni reserva.

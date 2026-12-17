@@ -10,7 +10,7 @@ function harness(real=false){
   function el(){return {value:"",textContent:"",checked:false,hidden:false,dataset:{},children:[],listeners:{},addEventListener(k,f){this.listeners[k]=f},replaceChildren(){this.children=[];this.value=""},append(o){if(!this.children.length)this.value=o.value;this.children.push(o)}}}
   const html=fs.readFileSync(path.join(__dirname,"popup.html"),"utf8");
   for(const [,id] of html.matchAll(/\bid="([^"]+)"/g))nodes[id]=el();
-  const data={};let active={id:1,mode:"panel"},staged=null,filled=[],tones=0,peaks=[],closed=0;
+  const data={};let active={id:1,mode:"panel"},staged=null,filled=[],opened=[],focused=[],stageState="STAGED",tones=0,peaks=[],closed=0;
   const host="icp.administracionelectronica.gob.es",profile=real?{nie:"X0000000T",name:"Persona de prueba",nationality:"Marruecos",testOnly:false,realLocal:true,recordId,criteria:{province:"Vizcaya / Bizkaia",city:"Cualquier localidad",office:"Cualquier oficina (1)",procedure:"POLICÍA - TOMA DE HUELLAS",anyOffice:true}}:{nie:"DEMO-NIE",name:"Persona demo",nationality:"Marruecos",testOnly:true,recordId};
   const fields={nie:{index:0,label:"NIE",kind:"text"},name:{index:1,label:"Nombre y apellidos",kind:"text"},nationality:{index:2,label:"País de nacionalidad",kind:"select",options:[{index:1,label:"Marruecos"}]}};
   class AudioContext{
@@ -22,17 +22,24 @@ function harness(real=false){
   }
   const ctx=vm.createContext({document:{getElementById:id=>nodes[id],createElement:el},crypto,AudioContext,chrome:{
     storage:{session:{get:async k=>({[k]:data[k]}),set:async o=>Object.assign(data,JSON.parse(JSON.stringify(o))),remove:async k=>{for(const key of [].concat(k))delete data[key]}}},
-    tabs:{query:async()=>[{id:active.id}],create:async()=>{}},
+    tabs:{query:async()=>[{id:active.id}],create:async o=>opened.push(JSON.parse(JSON.stringify(o))),update:async(id,o)=>focused.push({id,...o})},
     scripting:{executeScript:async({target,func,args})=>{
+      if(func.name==="stageDemoObservation"||func.name==="stageRealObservation"){
+        if(target.tabId!==active.id){assert.equal(target.tabId,1);assert.deepEqual(Array.from(target.documentIds),["panel-document"])}
+        if(stageState==="PERMISSION_REVOKED")throw Error("Cannot access tab");
+        if(stageState==="STAGED")staged=JSON.parse(JSON.stringify(args[0]));
+        return [{result:{state:stageState}}];
+      }
       assert.equal(target.tabId,active.id);
-      if(func.name==="readPreparedProfile")return [{result:active.mode==="panel"?{state:"PROFILE_READY",profile}:{state:"WRONG_PANEL"}}];
-      if(func.name==="stageDemoObservation"||func.name==="stageRealObservation"){staged=JSON.parse(JSON.stringify(args[0]));return [{result:{state:"STAGED"}}]}
+      if(func.name==="readPreparedProfile")return [{documentId:"panel-document",result:active.mode==="panel"?{state:"PROFILE_READY",profile}:{state:"WRONG_PANEL"}}];
       if(args[0].mode==="fill_batch"){
         assert.equal(args[0].confirmed,true);
         assert.equal(args[0].entries.nie.value,profile.nie);
         return [{result:{state:"BATCH_FILLED",...(real?{official:true,demo:false,host}:{})}}];
       }
       if(args[0].mode==="fill"){filled.push(JSON.parse(JSON.stringify(args[0])));assert.equal(target.documentIds?.[0]??"fixture-document","fixture-document");return [{result:{state:"FIELD_FILLED",official:true,demo:false,host}}]}
+      if(real&&active.mode==="office-done")return [{documentId:"fixture-document",result:{state:"FORM_READY",fields:[{index:0,label:"Selecciona Oficina:",kind:"select",selectedIndex:1,options:[{index:1,label:"Cualquier oficina"}]},{index:1,label:"Trámites Policía Nacional",kind:"select",selectedIndex:0,options:[{index:2,label:"POLICIA-TOMA DE HUELLAS"}]}],batch:null,demo:false,official:true,host}}];
+      if(real&&active.mode==="criteria-done")return [{documentId:"fixture-document",result:{state:"FORM_READY",fields:[{index:0,label:"Provincia",kind:"select",selectedIndex:2,options:[{index:1,label:"Madrid"},{index:2,label:"Bizkaia"}]}],batch:null,demo:false,official:true,host}}];
       if(real&&active.mode==="criteria")return [{documentId:"fixture-document",result:{state:"FORM_READY",fields:[{index:0,label:"Provincia",kind:"select",options:[{index:1,label:"Madrid"},{index:2,label:"Bizkaia"}]}],batch:null,demo:false,official:true,host}}];
       if(active.mode==="form")return [{documentId:"fixture-document",result:{state:"FORM_READY",fields:Object.values(fields),batch:fields,demo:!real,...(real?{official:true,host}:{})}}];
       if(real&&["available","empty","blocked","options","clave","no-clave"].includes(active.mode))return [{documentId:"real-result-document",result:{state:({available:"POSSIBLE_SLOTS",empty:"NO_SLOTS",blocked:"ACCESS_REJECTED",options:"MANUAL_OPTIONS",clave:"CLAVE_SLOTS_INDICATED","no-clave":"NO_SLOTS_WITHOUT_CLAVE"})[active.mode],fields:[],demo:false,official:true,host}}];
@@ -42,7 +49,7 @@ function harness(real=false){
     }}
   }});
   for(const file of ["profile.js","observations.js","portal.js","popup.js"])vm.runInContext(fs.readFileSync(path.join(__dirname,file),"utf8"),ctx);
-  return {nodes,data,click:id=>nodes[id].listeners.click(),tab:(id,mode)=>active={id,mode},staged:()=>staged,filled:()=>filled,tones:()=>tones,peaks:()=>peaks,closed:()=>closed};
+  return {nodes,data,click:id=>nodes[id].listeners.click(),tab:(id,mode)=>active={id,mode},staged:()=>staged,filled:()=>filled,opened:()=>opened,focused:()=>focused,setStage:v=>stageState=v,tones:()=>tones,peaks:()=>peaks,closed:()=>closed};
 }
 test("popup flow prepares, fills, recognizes, sounds and stages one synthetic observation",async()=>{
   const h=harness();await new Promise(r=>setImmediate(r));
@@ -174,4 +181,58 @@ test("expired saved criteria cannot change a select",async()=>{
   await h.click("apply-criterion");
   assert.equal(h.filled().length,0);
   assert.equal(h.data.citaClaraPendingProfile,undefined);
+});
+
+test("import-and-open is explicit, opens only after a real local card, and keeps its exact source document",async()=>{
+  const h=harness(true);await new Promise(r=>setImmediate(r));
+  await h.click("import-open");
+  assert.deepEqual(h.opened(),[{url:"https://icp.administracionelectronica.gob.es/icpplus/index.html"}]);
+  assert.deepEqual(h.data.citaClaraPendingProfile.panelTarget,{tabId:1,documentId:"panel-document"});
+  h.tab(7,"form");await h.click("import-open");
+  assert.equal(h.opened().length,1);
+  assert.equal(h.data.citaClaraPendingProfile.profile.recordId,recordId);
+  const demo=harness();await new Promise(r=>setImmediate(r));
+  await demo.click("import-open");assert.equal(demo.opened().length,0);
+  assert.equal(demo.data.citaClaraPendingProfile,undefined);
+});
+
+test("already selected office is omitted; procedure becomes first remaining exact match",async()=>{
+  const h=harness(true);await new Promise(r=>setImmediate(r));
+  await h.click("import-profile");h.tab(7,"office-done");await h.click("inspect");
+  assert.equal(h.nodes["suggested-field"].children.length,1);
+  assert.match(h.nodes["suggested-field"].children[0].textContent,/Trámites Policía Nacional → POLICIA-TOMA DE HUELLAS/);
+  assert.equal(h.filled().length,0);
+  h.tab(7,"criteria-done");await h.click("inspect");
+  assert.equal(h.nodes["criteria-matches"].hidden,true);
+  assert.match(h.nodes["criteria-status"].textContent,/ya están seleccionadas/);
+});
+
+async function readyToReturn(){
+  const h=harness(true);await new Promise(r=>setImmediate(r));
+  await h.click("import-open");h.tab(7,"form");await h.click("inspect");
+  h.nodes["batch-consent"].checked=true;await h.click("fill-batch");
+  assert.deepEqual(h.data.citaClaraDemoAttempt.panelTarget,{tabId:1,documentId:"panel-document"});
+  h.tab(7,"clave");await h.click("inspect");return h;
+}
+test("combined confirm and return stages only sanitized observation in exact source panel, then switches tab",async()=>{
+  const h=await readyToReturn();
+  await h.click("confirm-return");
+  assert.equal(h.staged(),null);assert.equal(h.focused().length,0);
+  h.nodes["real-consent"].checked=true;await h.click("confirm-return");
+  assert.equal(h.staged().recordId,recordId);
+  assert.equal(h.staged().state,"CLAVE_SLOTS_INDICATED");
+  assert.deepEqual(Object.keys(h.staged()).sort(),["at","id","mode","recordId","state"]);
+  assert.deepEqual(h.focused(),[{id:1,active:true}]);
+  assert.equal(h.data.citaClaraDemoResult,undefined);
+});
+test("combined return preserves pending result when panel is locked, busy or access is revoked",async()=>{
+  for(const unavailable of ["PANEL_LOCKED","PANEL_BUSY","PERMISSION_REVOKED"]){
+    const h=await readyToReturn();h.setStage(unavailable);
+    h.nodes["real-consent"].checked=true;await h.click("confirm-return");
+    assert.equal(h.staged(),null);assert.equal(h.focused().length,0);
+    assert.equal(h.data.citaClaraDemoResult.state,"CLAVE_SLOTS_INDICATED");
+    h.setStage("STAGED");h.tab(1,"panel");await h.click("send-result");
+    assert.equal(h.staged().recordId,recordId);
+    assert.equal(h.data.citaClaraDemoResult,undefined);
+  }
 });

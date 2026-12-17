@@ -47,7 +47,7 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
     if(e.tagName==="SELECT"){
       if(!/provincia|oficina|tramite|nacionalidad|pais|tipo.*documento|tipo.*identificacion/.test(hint))return [];
       const options=[...e.options].map((o,i)=>({index:i,label:o.text.trim(),disabled:o.disabled||o.parentElement?.disabled||!o.value})).filter(o=>!o.disabled);
-      return options.length?[{index,label,kind:"select",options}]:[];
+      return options.length?[{index,label,kind:"select",options,selectedIndex:Number.isInteger(e.selectedIndex)?e.selectedIndex:-1}]:[];
     }
     if(!/nombre|apellido|pasaporte|documento|identidad|\bnie\b|\bnif\b|\bdni\b|telefono|correo|email/.test(hint))return [];
     return [{index,label,kind:"text"}];

@@ -1,5 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
+const OFFICIAL_URL="https://icp.administracionelectronica.gob.es/icpplus/index.html";
 const messages={
   DEMO_SLOTS_FOUND:"Citas FICTICIAS disponibles. توجد مواعيد وهمية — لا يوجد حجز حقيقي",
   DEMO_NO_SLOTS:"No hay citas ficticias. لا توجد مواعيد وهمية",
@@ -97,16 +98,30 @@ readSession(VOLUME_KEY).then(v=>showVolume(v)).catch(()=>{});
 $("sound-volume").addEventListener("input",()=>{showVolume($("sound-volume").value);writeSession(VOLUME_KEY,volumePercent($("sound-volume").value)).catch(()=>{})});
 $("test-sound").addEventListener("click",()=>{try{const ctx=new AudioContext();ctx.resume().catch(()=>{});playAlert(ctx)}catch{observationStatus("El navegador no permite reproducir sonido.")}});
 $("stop-sound").addEventListener("click",stopAlert);
+// Use only the exact originating panel document, or the user's explicitly active panel.
+function panelTarget(entry){
+  const t=entry?.panelTarget;
+  return Number.isInteger(t?.tabId)&&t.tabId>=0&&typeof t.documentId==="string"&&t.documentId.length>0?{tabId:t.tabId,documentIds:[t.documentId]}:null;
+}
+async function stageToPanel(entry,target,returnToPanel=false){
+  const payload={id:entry.id,recordId:entry.recordId,state:entry.state,at:entry.at,mode:entry.mode};
+  try{
+    const [execution]=await chrome.scripting.executeScript({target,func:entry.mode==="REAL"?stageRealObservation:stageDemoObservation,args:[payload]});
+    const result=execution.result?.state;
+    if(result==="STAGED"||result==="ALREADY_SAVED"){
+      await chrome.storage.session.remove(RESULT_KEY);showPendingResult(null);
+      observationStatus(result==="STAGED"?"Resultado enviado al panel. Pulsa Guardar resultado recibido. احفظ النتيجة في اللوحة.":"El resultado ya estaba guardado.");
+      if(returnToPanel)try{await chrome.tabs.update(target.tabId,{active:true})}catch{observationStatus("Resultado enviado. Abre la pestaña del panel para guardarlo.")}
+      return true;
+    }
+    observationStatus(result==="PANEL_BUSY"?"Guarda o descarta primero el resultado ya recibido en el panel.":"No se pudo enviar. Abre el panel "+(entry.mode==="REAL"?"real":"de prueba")+" desbloqueado con el mismo expediente.");
+  }catch{observationStatus("El resultado sigue pendiente. Abre el panel desbloqueado y pulsa Enviar resultado al panel. النتيجة محفوظة مؤقتًا.");}
+  return false;
+}
 $("send-result").addEventListener("click",()=>action(async()=>{
   const entry=await pendingResult();if(!entry){showPendingResult(null);return}
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab?.id)return;
-  const [execution]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:entry.mode==="REAL"?stageRealObservation:stageDemoObservation,args:[entry]});
-  if(execution.result?.state==="STAGED"||execution.result?.state==="ALREADY_SAVED"){
-    await chrome.storage.session.remove(RESULT_KEY);showPendingResult(null);
-    observationStatus(execution.result.state==="STAGED"?"Resultado enviado al panel. Ciérrame y pulsa Guardar resultado recibido.":"El resultado ya estaba guardado.");
-    return;
-  }
-  observationStatus(execution.result?.state==="PANEL_BUSY"?"Guarda o descarta primero el resultado ya recibido en el panel.":"No se pudo enviar. Abre el panel "+(entry.mode==="REAL"?"real":"de prueba")+" desbloqueado con el mismo expediente.");
+  await stageToPanel(entry,{tabId:tab.id});
 }));
 $("discard-result").addEventListener("click",()=>action(async()=>{await chrome.storage.session.remove(RESULT_KEY);showPendingResult(null)}));
 refreshResult().catch(()=>observationStatus("No se pudo leer el resultado temporal."));
@@ -122,25 +137,34 @@ async function captureDemoResult(result,tabId){
 }
 
 // The user must verify the actual applicant and selected procedure before linking a real observation.
-$("confirm-real").addEventListener("click",()=>action(async()=>{
+async function confirmReal(returnToPanel){
   if(!realCandidate||!$("real-consent").checked)return;
   if(await pendingResult()){observationStatus("Envía o descarta el resultado anterior.");return}
   const candidate=realCandidate;
   const {result,tabId}=await run({mode:"inspect"},candidate.tabId,candidate.documentId);
   if(result.state!==candidate.state){clear();status(result.state);observationStatus("La página cambió. Inspecciona otra vez.");return}
-  const entry=buildRealObservation(await readSession(ATTEMPT_KEY),result,tabId,true);
-  if(!entry){clear();observationStatus("Intento caducado o no vinculado. No se guardó ningún resultado.");return}
+  const attempt=await readSession(ATTEMPT_KEY);
+  const observation=buildRealObservation(attempt,result,tabId,true);
+  if(!observation){clear();observationStatus("Intento caducado o no vinculado. No se guardó ningún resultado.");return}
+  const entry={...observation,...(panelTarget(attempt)?{panelTarget:attempt.panelTarget}:{})};
   await writeSession(RESULT_KEY,entry);
   await chrome.storage.session.remove(ATTEMPT_KEY);
   clear();showPendingResult(entry);
-}));
+  if(returnToPanel){
+    const target=panelTarget(entry);
+    if(target)await stageToPanel(entry,target,true);
+    else observationStatus("Resultado vinculado. Vuelve al panel real desbloqueado y pulsa Enviar resultado al panel.");
+  }
+}
+$("confirm-real").addEventListener("click",()=>action(()=>confirmReal(false)));
+$("confirm-return").addEventListener("click",()=>action(()=>confirmReal(true)));
 const profileStatus=s=>$("profile-status").textContent=s;
 async function pendingProfile(){
   const entry=(await chrome.storage.session.get(PROFILE_KEY))[PROFILE_KEY];
   if(entry&&!isFreshProfile(entry)){await chrome.storage.session.remove(PROFILE_KEY);return null}
   return entry||null;
 }
-$("import-profile").addEventListener("click",()=>action(async()=>{
+async function importProfile(openOfficial=false){
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   if(!tab?.id)return;
   if(await pendingResult()){profileStatus("Envía o descarta el resultado anterior antes de importar otra ficha.");return}
@@ -152,11 +176,17 @@ $("import-profile").addEventListener("click",()=>action(async()=>{
     profileStatus(why+(retained?" La ficha anterior sigue disponible. البطاقة السابقة ما زالت محفوظة.":""));
     return;
   }
+  if(openOfficial&&result.profile.realLocal!==true){profileStatus("Este botón es solo para fichas reales del panel local. Para practicar usa Importar ficha del panel.");return}
   clear();
   await chrome.storage.session.remove(ATTEMPT_KEY);
-  await chrome.storage.session.set({[PROFILE_KEY]:{at:Date.now(),profile:result.profile}});
+  const entry={at:Date.now(),profile:result.profile};
+  if(result.profile.realLocal===true&&typeof execution.documentId==="string"&&execution.documentId)entry.panelTarget={tabId:tab.id,documentId:execution.documentId};
+  await chrome.storage.session.set({[PROFILE_KEY]:entry});
   profileStatus("Ficha importada. Cambia a la pestaña del formulario y pulsa Inspeccionar página. Caduca en "+(result.profile.realLocal===true?"10":"5")+" minutos.");
-}));
+  if(openOfficial)await chrome.tabs.create({url:OFFICIAL_URL});
+}
+$("import-profile").addEventListener("click",()=>action(()=>importProfile(false)));
+$("import-open").addEventListener("click",()=>action(()=>importProfile(true)));
 $("discard-profile").addEventListener("click",()=>action(async()=>{
   await chrome.storage.session.remove([PROFILE_KEY,ATTEMPT_KEY]);clear();profileStatus("Ficha eliminada.");
 }));
@@ -175,13 +205,13 @@ function commandFor(f){return {index:f.index,label:f.label,kind:f.kind}}
 async function action(fn){
   if(busy)return;
   busy=true;
-  const ids=["open","inspect","fill","fill-batch","import-profile","discard-profile","send-result","discard-result","test-sound","confirm-real","apply-criterion"];
+  const ids=["open","inspect","fill","fill-batch","import-profile","import-open","discard-profile","send-result","discard-result","test-sound","confirm-real","confirm-return","apply-criterion"];
   ids.forEach(id=>$(id).disabled=true);
   try{await fn()}
   catch{clear();status("No se pudo completar la acción. Revisa la pestaña activa e inténtalo de nuevo manualmente.")}
   finally{busy=false;ids.forEach(id=>$(id).disabled=false)}
 }
-$("open").addEventListener("click",()=>action(async()=>{clear();await chrome.tabs.create({url:"https://icp.administracionelectronica.gob.es/icpplus/index.html"})}));
+$("open").addEventListener("click",()=>action(async()=>{clear();await chrome.tabs.create({url:OFFICIAL_URL})}));
 $("inspect").addEventListener("click",()=>{
   if(busy)return;
   const audio=prepareAudio();
@@ -219,12 +249,14 @@ $("inspect").addEventListener("click",()=>{
     criteriaProfile=pending.profile;
     $("criteria").hidden=false;
     $("criteria-summary").textContent=[c.province,c.city,c.office,c.procedure].join(" · ");
-    criteriaSuggestions=findCriterionSuggestions(fields,c);
+    const matches=findCriterionSuggestions(fields,c);
+    criteriaSuggestions=matches.filter(m=>m.field.selectedIndex!==m.option.index);
     if(criteriaSuggestions.length){
       criteriaSuggestions.forEach((m,i)=>option($("suggested-field"),i,m.field.label+" → "+m.option.label));
       $("criteria-matches").hidden=false;
       $("criteria-status").textContent="Comprueba la opción antes de aplicarla. Continúa manualmente en el portal.";
-    }else if(!batch)$("criteria-status").textContent="No hay coincidencia exacta y única; elige manualmente según la ficha. اختر يدويًا.";
+    }else if(matches.length)$("criteria-status").textContent="Las opciones coincidentes de esta pantalla ya están seleccionadas. Comprueba el trámite y continúa manualmente. الخيارات المطابقة محددة بالفعل.";
+    else if(!batch)$("criteria-status").textContent="No hay coincidencia exacta y única; elige manualmente según la ficha. اختر يدويًا.";
   }
   if(batch){
     option($("batch-nationality"),"","Selecciona nacionalidad");
@@ -275,11 +307,13 @@ $("fill-batch").addEventListener("click",()=>action(async()=>{
   const nie=$("batch-nie").value.trim(),name=$("batch-name").value.trim(),country=$("batch-nationality").value;
   const opt=country!==""?batch.nationality.options[Number(country)]:null;
   if(!nie||!name||!opt||!$("batch-consent").checked){status("Completa los tres campos y confirma la revisión de los datos. أكمل الحقول الثلاثة");return}
+  let sourcePanel=null;
   if(loadedProfile){
     const fresh=await pendingProfile();
     if(!fresh||JSON.stringify(fresh.profile)!==JSON.stringify(loadedProfile)){
       clear();profileStatus("La ficha caducó o cambió. Vuelve a importarla desde el panel.");return;
     }
+    if(panelTarget(fresh))sourcePanel=fresh.panelTarget;
   }
   const cmd={mode:"fill_batch",confirmed:true,entries:{
     nie:{...commandFor(batch.nie),value:nie},
@@ -294,7 +328,7 @@ $("fill-batch").addEventListener("click",()=>action(async()=>{
   clear();const {result}=await run(cmd,tab,documentId);status(result.state);
   if(result.state==="BATCH_FILLED")await chrome.storage.session.remove(PROFILE_KEY);
   if(result.state==="BATCH_FILLED"&&attempt&&(wasDemo||result.official===true&&result.demo===false&&result.host===attempt.host)){
-    await writeSession(ATTEMPT_KEY,attempt);
+    await writeSession(ATTEMPT_KEY,{...attempt,...(!wasDemo&&sourcePanel?{panelTarget:sourcePanel}:{})});
     observationStatus(wasDemo?"Ficha de práctica vinculada. Elige un resultado simulado en el formulario.":"Ficha real vinculada durante 15 minutos. Verifica los datos en ICP+ y continúa manualmente.");
     profileStatus("Ficha utilizada y eliminada de la memoria temporal. البطاقة استُخدمت.");
   }else if(result.state==="BATCH_FILLED"){

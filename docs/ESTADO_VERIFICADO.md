@@ -64,3 +64,11 @@ La versión 0.5.2 distingue los dos mensajes específicos de Cl@ve sin inferir u
 ### Versión de desarrollo 0.6.0
 
 El panel real prepara los criterios ya guardados (provincia, localidad, oficina y trámite), junto con los datos del solicitante. La extensión muestra los criterios y propone exclusivamente coincidencias únicas en los selectores reconocidos del portal oficial. Cada selección requiere un clic explícito y verificación manual; no inicia una búsqueda ni reserva. La ficha real permanece utilizable diez minutos y la ficticia cinco. Pasan 54 pruebas Node locales, incluidas las nuevas pruebas de selección y caducidad. La compatibilidad con los selectores reales y la señal positiva oficial siguen pendientes de verificación visual en el navegador del usuario.
+
+### Confirmación del usuario 0.6.0 — 17/12/2026
+
+Las capturas y confirmaciones del usuario muestran coincidencia de Bizkaia, cualquier oficina y trámite de huellas, selección manual asistida, carga y envío manual de los datos del solicitante en ICP+, clasificación específica «Sin citas para reserva sin Cl@ve; el portal indica citas con Cl@ve; no se ha verificado una fecha» y resultado guardado y cifrado en el expediente real (23:00 hora local), junto con la observación anterior. Se confirma la transferencia y guardado de una observación real, no una cita concreta disponible ni una reserva. Los datos personales de las capturas no se incorporan al repositorio.
+
+### Versión de desarrollo 0.7.0
+
+Nuevos atajos explícitos de importar y abrir ICP+, vincular y entregar el resultado al documento del panel original, con retorno a su pestaña y guardado final manual. Si el panel no es accesible, se mantiene el resultado temporal. No se muestran como pendientes las coincidencias ya seleccionadas. No se cambian el motor, la estructura de los expedientes, los permisos de la extensión, la rama principal ni el Site privado. Pasan 59 pruebas Node locales; queda pendiente la comprobación de los atajos en Chrome real.

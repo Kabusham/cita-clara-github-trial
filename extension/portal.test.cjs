@@ -129,3 +129,11 @@ test("ICP+ no slots without Cl@ve is not global unavailability; positive notice 
   assert.equal(portalAction({mode:"inspect"},fake("No hay citas disponibles")).state,"NO_SLOTS");
   assert.equal(portalAction({mode:"inspect"},fake(base+"\n"+notice+"\nCAPTCHA")).state,"NEEDS_ACTION");
 });
+
+test("inspection reports selected option index without reading text-input values",()=>{
+  const s=select();s.selectedIndex=1;
+  const field=textField("N.I.E.");field.value="SECRET_FIXTURE";
+  const result=portalAction({mode:"inspect"},fake("",[s,field]));
+  assert.equal(result.fields[0].selectedIndex,1);
+  assert.ok(!JSON.stringify(result).includes("SECRET_FIXTURE"));
+});
