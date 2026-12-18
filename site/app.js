@@ -1,3 +1,4 @@
+import {criteriaForRecord,createMonitorClient} from "./monitor.mjs";
 import {labelsFor,validateObservation,attachObservation,filterRecords} from "./observations.mjs";
 import {eligibleFollowup,configureFollowup,followupStatus,buildFollowupQueue,dueReminderKeys} from "./followups.mjs";
 const OFFICIAL = 'https://mptmd.sede.gob.es/pagina?id=Extranjeria-cita-previa-extranjeria';
@@ -19,7 +20,8 @@ if(realLocal){
   document.title='Cita Clara · Panel real local';
   $('real-notice').hidden=false;
   $('follow-up').hidden=false;
-  $('brand-mode').textContent='PANEL REAL LOCAL · 0.8.0';
+  $('automatic-monitor').hidden=false;
+  $('brand-mode').textContent='PANEL REAL LOCAL · DESARROLLO';
   $('header-pill').textContent='Solo este navegador';
   $('welcome-text').textContent='Espacio real independiente del laboratorio. Guarda los datos cifrados en este navegador; no se publican en GitHub. Usa solo datos propios o autorizados.';
   $('privacy-copy').textContent='Los datos se guardan cifrados en este navegador. No se envían a GitHub ni al servidor local.';
@@ -107,8 +109,84 @@ async function changeFollowup(button){
   }catch{$('follow-feedback').textContent='No se pudo guardar el seguimiento. Los datos no se han modificado.'}
   finally{vaultBusy=false;$('lock').disabled=false;button.disabled=false}
 }
+// Local controller bridge. A manual reminder is not an availability notification.
+const monitorClient=createMonitorClient();
+let monitorSnapshot=null, monitorPoll=null, monitorGeneration=0, monitorPending=false, monitorAudio=null, monitorNotified=new Set();
+const monitorActive=()=>["WAITING","CHECKING"].includes(monitorSnapshot?.status);
+const monitorCanStart=()=>monitorSnapshot?.sourceReady===true&&!monitorActive()&&!monitorPending;
+const monitorLabels={STOPPED:"Detenido / متوقف",WAITING:"En espera de la próxima consulta / انتظار الفحص التالي",CHECKING:"Consultando disponibilidad / جارٍ الفحص",POSSIBLE_SLOTS:"Posibles citas: comprueba en el portal / مواعيد محتملة، تحقق منها",SOURCE_UNAVAILABLE:"Fuente de citas no conectada / مصدر المواعيد غير متصل",ERROR_TECNICO:"Error técnico: búsqueda detenida / خطأ تقني، توقف البحث",ACCESS_REJECTED:"Acceso rechazado / تم رفض الوصول",NEEDS_ACTION:"Revisión manual necesaria / يلزم التحقق اليدوي",UNKNOWN_RESULT:"Respuesta no reconocida / نتيجة غير معروفة"};
+function monitorControl(r){
+  if(!realLocal||!criteriaForRecord(r))return "";
+  return `<button class="primary small" type="button" data-monitor-start="${esc(r.id)}" ${monitorCanStart()?"":"disabled"}>Buscar cita / بدء البحث</button> `;
+}
+function refreshMonitorView(){
+  if(!realLocal||!vaultKey)return;
+  const m=monitorSnapshot;
+  $('monitor-state').textContent=!m?"Motor local sin conexión / المحرك المحلي غير متصل":!m.sourceReady?"Fuente de disponibilidad no conectada. No se está buscando. / مصدر المواعيد غير متصل، البحث لا يعمل.":monitorLabels[m.status]||"Estado desconocido / حالة غير معروفة";
+  const record=records.find(r=>r.monitorJob&&r.monitorJob===m?.jobId);
+  $('monitor-client').textContent=record?record.clientName+" · "+record.province+" · "+record.procedure:m?.jobId?"Búsqueda sin expediente asociado en esta sesión / بحث دون ملف مرتبط":"";
+  $('monitor-last').textContent=followDate(m?.lastCheckedAt);
+  $('monitor-next').textContent=followDate(m?.nextCheckAt);
+  $('monitor-stop').disabled=!m?.jobId||monitorPending;
+  $('monitor-slots').replaceChildren(...(m?.slots||[]).map(slot=>{const li=document.createElement("li");li.textContent=slot.date+" · "+slot.time;return li}));
+  document.querySelectorAll("button[data-monitor-start]").forEach(b=>b.disabled=!monitorCanStart());
+  if(m?.sourceReady&&m.status==="POSSIBLE_SLOTS"&&m.jobId&&m.slots?.length&&!monitorNotified.has(m.jobId)){
+    monitorNotified.add(m.jobId);
+    $('monitor-feedback').textContent="Posible cita detectada. Revisa el portal antes de reservar. / تم رصد موعد محتمل.";
+    // The local engine also attempts a fixed system beep independently of this page.
+    if(monitorAudio?.state==="running"){
+      try{[660,880,1040].forEach((freq,i)=>{const osc=monitorAudio.createOscillator(),gain=monitorAudio.createGain(),t=monitorAudio.currentTime+i*.35;osc.frequency.value=freq;gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(.15,t+.04);gain.gain.exponentialRampToValueAtTime(.001,t+.28);osc.connect(gain);gain.connect(monitorAudio.destination);osc.start(t);osc.stop(t+.3)})}catch{}
+    }
+  }
+}
+async function pollMonitor(generation=monitorGeneration){
+  if(!vaultKey||!realLocal||monitorPending||generation!==monitorGeneration)return;
+  monitorPending=true;
+  try{const response=await monitorClient.status();if(generation===monitorGeneration&&vaultKey)monitorSnapshot=response.ok?response.monitor:null}
+  catch{if(generation===monitorGeneration)monitorSnapshot=null}
+  finally{if(generation===monitorGeneration){monitorPending=false;refreshMonitorView()}}
+}
+function startMonitorPanel(){
+  if(!realLocal)return;
+  stopMonitorPanel();
+  const generation=monitorGeneration;
+  void pollMonitor(generation);
+  monitorPoll=setInterval(()=>pollMonitor(generation),2000);
+}
+function stopMonitorPanel(){
+  ++monitorGeneration;clearInterval(monitorPoll);monitorPoll=null;monitorSnapshot=null;monitorPending=false;monitorNotified.clear();
+  if(monitorAudio){monitorAudio.close().catch(()=>{});monitorAudio=null}
+  $('monitor-client').textContent="";$('monitor-slots').replaceChildren();$('monitor-feedback').textContent="";
+}
+async function runMonitor(record){
+  const criteria=criteriaForRecord(record);
+  if(!realLocal||!vaultKey||vaultBusy||!criteria||!monitorCanStart())return;
+  // Must run in the click gesture; system sound is independent of browser audio.
+  try{if(!monitorAudio)monitorAudio=new AudioContext();void monitorAudio.resume().catch(()=>{})}catch{}
+  const jobId=crypto.randomUUID();
+  monitorPending=true;vaultBusy=true;$('lock').disabled=true;refreshMonitorView();
+  try{
+    // Save opaque association before the network request. No client data reaches the engine.
+    const next=records.map(r=>r.id===record.id?{...r,monitorJob:jobId}:r);
+    await saveVault(next);records=next;
+    const response=await monitorClient.start(jobId,criteria);
+    if(response.monitor)monitorSnapshot=response.monitor;
+    $('monitor-feedback').textContent=response.ok?"Búsqueda iniciada / بدأ البحث":"No se inició: "+(monitorLabels[response.error]||response.error||"motor no disponible");
+  }catch{$('monitor-feedback').textContent="No se pudo confirmar el inicio. Comprueba el estado antes de repetir. / تعذر تأكيد التشغيل."}
+  finally{monitorPending=false;vaultBusy=false;$('lock').disabled=false;render();refreshMonitorView()}
+}
+async function stopActiveMonitor(){
+  if(!realLocal||!vaultKey||vaultBusy||monitorPending||!monitorSnapshot?.jobId)return false;
+  monitorPending=true;vaultBusy=true;$('lock').disabled=true;refreshMonitorView();
+  try{const response=await monitorClient.stop(monitorSnapshot.jobId);if(response.monitor)monitorSnapshot=response.monitor;
+    $('monitor-feedback').textContent=response.ok?"Búsqueda detenida / توقف البحث":"No se pudo confirmar la detención.";
+    return response.ok;
+  }catch{$('monitor-feedback').textContent="No se pudo confirmar la detención.";return false}
+  finally{monitorPending=false;vaultBusy=false;$('lock').disabled=false;refreshMonitorView()}
+}
+$('monitor-stop').addEventListener('click',()=>stopActiveMonitor());
 function render(){
-  clearPrepared();renderFollowups();
+  clearPrepared();renderFollowups();refreshMonitorView();
   const root=$('history');
   const visibleRecords=filterRecords(records,$('client-filter').value);
   $('record-count').textContent=visibleRecords.length+' de '+records.length+' expedientes';
@@ -122,7 +200,7 @@ function render(){
     const eligible=r.documentType==='NIE'&&r.clientName&&r.documentNumber&&r.consentAt;
     const observations=(Array.isArray(r.observations)?r.observations:[]).filter(o=>o.mode===observationMode&&Object.hasOwn(observationLabels,o.state));
     const observationList=observations.length?`<details class="observation-list"><summary>${observations.length} resultado(s) ${realLocal?"del portal":"de prueba"} · ${esc(observationLabels[observations[0].state])}</summary><ul>${observations.map(o=>`<li><strong>${esc(observationLabels[o.state])}</strong> <small>${esc(new Date(o.at).toLocaleString('es-ES'))}</small></li>`).join('')}</ul></details>`:'<small>Sin resultados de comprobación guardados.</small>';
-    return `<div class="history-item"><strong>${esc(name)} · ${esc(r.procedure)}</strong><small>${esc(r.city)}, ${esc(r.province)} · ${esc(r.office)}</small>${details?`<small>Datos privados: ${esc(details)}</small>`:''}<small>${esc(r.from||'Sin fecha inicial')} → ${esc(r.to||'Sin fecha límite')}</small><span class="state">Guardada cifrada en este navegador</span>${observationList}<p>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Preparar criterios de búsqueda en GitHub ↗</a>`:realLocal?'Comprobación manual; no inicia una búsqueda ni reserva.':'La publicación en GitHub requiere abrir el sitio desde GitHub Pages.'}</p>${eligible?`<button class="secondary small" type="button" data-prepare="${esc(r.id)}">Preparar ficha para extensión</button> `:''}<button class="secondary small" type="button" data-delete="${esc(r.id)}">Eliminar del historial local</button><div class="follow-controls">${followControls(r)}</div></div>`
+    return `<div class="history-item"><strong>${esc(name)} · ${esc(r.procedure)}</strong><small>${esc(r.city)}, ${esc(r.province)} · ${esc(r.office)}</small>${details?`<small>Datos privados: ${esc(details)}</small>`:''}<small>${esc(r.from||'Sin fecha inicial')} → ${esc(r.to||'Sin fecha límite')}</small><span class="state">Guardada cifrada en este navegador</span>${observationList}<p>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Preparar criterios de búsqueda en GitHub ↗</a>`:realLocal?'Sin reserva automática.':'La publicación en GitHub requiere abrir el sitio desde GitHub Pages.'}</p>${eligible?`<button class="secondary small" type="button" data-prepare="${esc(r.id)}">Preparar ficha para extensión</button> `:''}<button class="secondary small" type="button" data-delete="${esc(r.id)}">Eliminar del historial local</button><div class="follow-controls">${monitorControl(r)}${followControls(r)}</div></div>`
   }).join('')
 }
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -131,8 +209,8 @@ function fillCities(){const p=directory?.provinces.find(x=>x.name===$('province'
 function fillOffices(){const p=directory.provinces.find(x=>x.name===$('province').value);const offices=(p?.offices||[]).filter(o=>$('city').value==='*'||o.city===$('city').value);$('office').innerHTML='<option value="">Selecciona una oficina</option>';if(offices.length)$('office').add(new Option(`Cualquier oficina (${offices.length})`,'*'));offices.forEach(o=>$('office').add(new Option(o.name,o.id)));$('office').disabled=!offices.length;if(offices.length)$('office').value='*';fillProcedures()}
 function selectedOffices(){const p=directory.provinces.find(x=>x.name===$('province').value);const offices=(p?.offices||[]).filter(o=>$('city').value==='*'||o.city===$('city').value);return $('office').value==='*'?offices:offices.filter(o=>o.id===$('office').value)}
 function fillProcedures(){const set=new Set(selectedOffices().flatMap(o=>o.procedures.map(procedureFor).filter(Boolean)));$('procedure').innerHTML='<option value="">Selecciona un trámite</option>';[...set].sort((a,b)=>a.localeCompare(b,'es')).forEach(s=>$('procedure').add(new Option(s,s)));$('procedure').disabled=!set.size}
-async function setup(){if(vaultBusy)return;const raw=localStorage.getItem(storageKey);const pass=$('passphrase').value;if(pass.length<10){alert('Usa una clave de al menos 10 caracteres.');return}vaultBusy=true;$('unlock').disabled=true;try{if(raw){const v=JSON.parse(raw);window.ccSalt=v.salt;vaultKey=await derive(pass,un64(v.salt));records=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(v.iv)},vaultKey,un64(v.data))))}else{window.ccSalt=b64(crypto.getRandomValues(new Uint8Array(16)));vaultKey=await derive(pass,un64(window.ccSalt));records=[];await saveVault()}$('welcome').hidden=true;$('workspace').hidden=false;render();startReminders()}catch{alert('No se pudo abrir el espacio. Comprueba la clave. Los datos cifrados no se han modificado.')}finally{vaultBusy=false;$('unlock').disabled=false}}
-$('unlock').addEventListener('click',setup);$('passphrase').addEventListener('keydown',e=>{if(e.key==='Enter')setup()});$('lock').addEventListener('click',()=>{if(vaultBusy)return;stopReminders();vaultKey=null;records=[];clearPrepared();clearReceived();$('client-filter').value='';$('record-count').textContent='';$('history').replaceChildren();$('result').replaceChildren();$('result').hidden=true;$('request-form').reset();fillCities();$('workspace').hidden=true;$('welcome').hidden=false;$('passphrase').value=''});
+async function setup(){if(vaultBusy)return;const raw=localStorage.getItem(storageKey);const pass=$('passphrase').value;if(pass.length<10){alert('Usa una clave de al menos 10 caracteres.');return}vaultBusy=true;$('unlock').disabled=true;try{if(raw){const v=JSON.parse(raw);window.ccSalt=v.salt;vaultKey=await derive(pass,un64(v.salt));records=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(v.iv)},vaultKey,un64(v.data))))}else{window.ccSalt=b64(crypto.getRandomValues(new Uint8Array(16)));vaultKey=await derive(pass,un64(window.ccSalt));records=[];await saveVault()}$('welcome').hidden=true;$('workspace').hidden=false;render();startReminders();startMonitorPanel()}catch{alert('No se pudo abrir el espacio. Comprueba la clave. Los datos cifrados no se han modificado.')}finally{vaultBusy=false;$('unlock').disabled=false}}
+$('unlock').addEventListener('click',setup);$('passphrase').addEventListener('keydown',e=>{if(e.key==='Enter')setup()});$('lock').addEventListener('click',()=>{if(vaultBusy)return;stopReminders();stopMonitorPanel();vaultKey=null;records=[];clearPrepared();clearReceived();$('client-filter').value='';$('record-count').textContent='';$('history').replaceChildren();$('result').replaceChildren();$('result').hidden=true;$('request-form').reset();fillCities();$('workspace').hidden=true;$('welcome').hidden=false;$('passphrase').value=''});
 $('demo-record').addEventListener('click',()=>{
   if(!localLab||!vaultKey||!directory)return;
   const n=records.filter(r=>String(r.client||'').startsWith('DEMO-LOCAL')).length+1;
@@ -179,7 +257,7 @@ $('request-form').addEventListener('submit',async e=>{
     const nextRecords=[r,...records];
     await saveVault(nextRecords);
     records=nextRecords;render();result.hidden=false;
-    result.textContent=realLocal?'Ficha real guardada y cifrada. Prepara la ficha en el historial y abre ICP+ manualmente. No se ha iniciado ninguna búsqueda.':localLab?'Ficha de prueba guardada y cifrada. Selecciónala en el historial para importarla en la extensión.':'Solicitud guardada y cifrada en este navegador. La búsqueda no se ha iniciado. Para preparar la prueba, abre el enlace del historial y publica solo los criterios de búsqueda en GitHub. Se requiere una integración del trámite verificada.';
+    result.textContent=realLocal?'Ficha real guardada y cifrada. Usa «Buscar cita» si la fuente de disponibilidad está conectada. No se ha iniciado ninguna búsqueda.':localLab?'Ficha de prueba guardada y cifrada. Selecciónala en el historial para importarla en la extensión.':'Solicitud guardada y cifrada en este navegador. La búsqueda no se ha iniciado. Para preparar la prueba, abre el enlace del historial y publica solo los criterios de búsqueda en GitHub. Se requiere una integración del trámite verificada.';
     $('request-form').reset();fillCities()
   }catch{
     showError('No se pudo guardar la solicitud en este navegador. Los campos se conservan para que puedas volver a intentarlo.')
@@ -211,10 +289,17 @@ $('follow-list').addEventListener('click',async e=>{
   prepareRecord(e.target.closest('button[data-prepare]'));
 });
 $('history').addEventListener('click',async e=>{
+  const start=e.target.closest('button[data-monitor-start]');
+  if(start){const record=records.find(r=>r.id===start.dataset.monitorStart);if(record)await runMonitor(record);return}
   const follow=e.target.closest('button[data-follow]');if(follow){await changeFollowup(follow);return}
   const prepare=e.target.closest('button[data-prepare]');if(prepare){prepareRecord(prepare);return}
   const button=e.target.closest('button[data-delete]');
   if(!button||!vaultKey||vaultBusy)return;
+  const deleting=records.find(r=>r.id===button.dataset.delete);
+  if(realLocal&&deleting?.monitorJob){
+    if(monitorPending||!monitorSnapshot){alert("Comprueba la conexión del motor antes de eliminar el expediente.");return}
+    if(monitorSnapshot.jobId===deleting.monitorJob&&!(await stopActiveMonitor()))return;
+  }
   const nextRecords=records.filter(r=>r.id!==button.dataset.delete);
   vaultBusy=true;button.disabled=true;$('lock').disabled=true;
   try{await saveVault(nextRecords);records=nextRecords;render()}
