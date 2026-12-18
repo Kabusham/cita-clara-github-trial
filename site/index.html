@@ -11,7 +11,7 @@
   <header class="top"><a class="brand" href="#"><span class="logo">C</span><span>Cita Clara<small id="brand-mode">PRUEBA GRATUITA</small></span></a><span class="pill" id="header-pill">GitHub · sin coste</span></header>
   <main>
     <div id="local-test-notice" class="notice" hidden><strong>Laboratorio local: usa únicamente datos ficticios.</strong> Esta copia no contiene los expedientes de la web publicada. <a href="/demo-form" target="_blank" rel="noopener">Abrir formulario de prueba</a></div>
-    <div id="real-notice" class="notice" hidden><strong>Panel real local / ملفات حقيقية.</strong> Independiente de la prueba. Solo comprobación manual en ICP+; sin reservas, sin búsqueda automática y sin publicación en GitHub. <a href="/panel/">Volver a la prueba ficticia</a></div>
+    <div id="real-notice" class="notice" hidden><strong>Panel real local / ملفات حقيقية.</strong> Independiente de la prueba. Sin reserva automática ni publicación en GitHub. La búsqueda requiere una fuente de disponibilidad conectada. <a href="/panel/">Volver a la prueba ficticia</a></div>
     <section id="welcome" class="welcome card">
       <div class="eyebrow">ESPACIO LOCAL</div><h1>Seguimiento de citas de extranjería</h1>
       <p id="welcome-text">Esta prueba guarda los datos del cliente cifrados en este navegador. La solicitud de búsqueda que se envía a GitHub solo contiene provincia, localidad, oficina y trámite.</p>
@@ -23,6 +23,15 @@
       <div class="heading"><div><div class="eyebrow">SERVICIO INDEPENDIENTE</div><h1>Solicitudes</h1><p>Selecciona provincia, cualquier localidad o una localidad concreta, oficina y trámite.</p></div><a class="button secondary" href="https://mptmd.sede.gob.es/pagina?id=Extranjeria-cita-previa-extranjeria" target="_blank" rel="noopener">Abrir portal oficial ↗</a></div>
       <div class="notice" id="public-test-notice"><strong>Modo de prueba gratuito:</strong> los criterios que publiques como GitHub Issue serán públicos. No incluyas datos del cliente. La programación solicita una revisión cada 10 minutos, pero GitHub puede retrasarla. La automatización se detendrá ante CAPTCHA, bloqueo o cambios inesperados. No reserva citas.</div>
       <div class="notice" id="public-status-notice" role="status"><strong>Búsqueda automática pendiente de verificación.</strong> La prueba del 22/10/2026 abrió la página informativa, pero ICP+ no respondió en 45 segundos. No se comprobó disponibilidad en ninguna provincia. <a href="https://github.com/Kabusham/cita-clara-github-trial/actions/runs/39696147967" target="_blank" rel="noopener">Ver comprobación</a></div>
+      <section id="automatic-monitor" class="card follow-up" hidden>
+        <div class="row"><h2>Buscar citas / البحث عن المواعيد</h2><button id="monitor-stop" class="secondary small" type="button" disabled>Detener / إيقاف</button></div>
+        <p id="monitor-state" role="status" aria-live="polite">Comprobando conexión local…</p>
+        <p id="monitor-client"></p>
+        <div class="follow-summary"><div><strong id="monitor-last">—</strong><span>Última consulta / آخر فحص</span></div><div><strong id="monitor-next">—</strong><span>Próxima consulta / الفحص التالي</span></div><div><strong>10 min</strong><span>Intervalo / الفترة</span></div></div>
+        <ul id="monitor-slots"></ul>
+        <p id="monitor-feedback" role="status" aria-live="polite"></p>
+        <p class="muted">Solo consulta sin Cl@ve; no reserva. Un resultado positivo requiere comprobación humana. Los datos personales permanecen en el navegador.</p>
+      </section>
       <section id="follow-up" class="card follow-up" hidden>
         <div class="row follow-heading"><div><h2>Seguimiento sin identificación digital / متابعة المواعيد</h2><p class="muted">Recordatorios locales para revisar manualmente el portal. No se consultan citas automáticamente.</p></div><button type="button" class="secondary small" id="follow-sound" aria-pressed="false">Activar sonido de revisión / تفعيل صوت التذكير</button></div>
         <div class="follow-summary" aria-label="Resumen"><div><strong id="follow-due">0</strong><span>Por revisar / بانتظار الفحص</span></div><div><strong id="follow-waiting">0</strong><span>En espera / قيد الانتظار</span></div><div><strong id="follow-review">0</strong><span>Atención manual / مراجعة يدوية</span></div></div>
