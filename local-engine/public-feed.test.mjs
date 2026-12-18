@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import {createPublicFeed} from "./public-feed.mjs";
-import {classifyReply} from "./availability-scheduler.mjs";
+import {classifyReply,AvailabilityScheduler,INTERVAL_MS} from "./availability-scheduler.mjs";
 const criteria={province:"Zaragoza",office:"Cualquier oficina",procedure:"Toma de huellas",from:"2026-12-18",to:"2027-01-18",period:"any"};
 const now=Date.parse("2026-12-18T10:00:00+01:00"),endpoint="https://feed.example.invalid/availability";
 const good={criteria,withoutDigitalIdentity:true,observedAt:now,state:"AVAILABLE",slots:[{date:"2026-12-21",time:"09:30",token:"PRIVATE_FIXTURE"}]};
@@ -58,4 +58,36 @@ test("expired result and malformed positive signal do not pass scheduler validat
   assert.equal(classifyReply(stale,criteria,"test-fixture",now,now).state,"UNKNOWN_RESULT");
   const malformed=await source(async()=>response({...good,slots:[{date:"invalid",time:"09:30"}]})).check(criteria);
   assert.equal(classifyReply(malformed,criteria,"test-fixture",now,now).state,"UNKNOWN_RESULT");
+});
+
+test("scheduler and transport work together: two real localhost reads, ten-minute virtual spacing, one alert",async t=>{
+  let time=now,calls=0,sequence=0;
+  const timers=new Map(),alerts=[];
+  const clock={now:()=>time,setTimeout:(fn,delay)=>{timers.set(++sequence,{fn,at:time+delay});return sequence},clearTimeout:id=>timers.delete(id)};
+  const advance=ms=>{
+    time+=ms;
+    for(const [id,task] of [...timers])if(task.at<=time){timers.delete(id);task.fn()}
+  };
+  const wait=async predicate=>{
+    for(let i=0;i<100;i++){if(predicate())return;await new Promise(r=>setTimeout(r,10))}
+    assert.fail("local integration timeout");
+  };
+  const server=http.createServer((req,res)=>{
+    calls++;
+    res.writeHead(200,{"content-type":"application/json"});
+    res.end(JSON.stringify({...good,observedAt:time,state:calls===1?"NO_SLOTS":"AVAILABLE",slots:calls===1?[]:good.slots}));
+  });
+  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const feed=createPublicFeed({sourceId:"test-fixture",endpoint,supports:()=>true,now:()=>time,
+    fetchImpl:(url,options)=>fetch("http://127.0.0.1:"+server.address().port+url.pathname+url.search,options)});
+  const scheduler=new AvailabilityScheduler({source:feed,clock,notify:s=>alerts.push(s)});
+  t.after(()=>scheduler.stop());
+  assert.equal(scheduler.start(criteria).accepted,true);
+  advance(0);await wait(()=>scheduler.snapshot().lastResult==="NO_SLOTS_WITHOUT_CLAVE");
+  assert.equal(calls,1);assert.equal(alerts.length,0);
+  advance(INTERVAL_MS-1);assert.equal(calls,1);
+  advance(1);await wait(()=>alerts.length===1);
+  assert.equal(calls,2);assert.equal(scheduler.snapshot().status,"POSSIBLE_SLOTS");
+  assert.deepEqual(alerts[0].slots,[{date:"2026-12-21",time:"09:30"}]);
+  advance(INTERVAL_MS);assert.equal(calls,2);assert.equal(alerts.length,1);
 });
