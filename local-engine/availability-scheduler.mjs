@@ -55,13 +55,14 @@ export class AvailabilityScheduler {
     this.#clock = clock;
     this.#notify = notify;
   }
+  get sourceReady() { return !!this.#source && typeof this.#source.check === "function" && typeof this.#source.supports === "function" && cleanLabel(this.#source.id); }
   snapshot() { return {...this.#state,slots:this.#state.slots.map(s=>({...s}))}; }
   start(criteria) {
     const clean = normalizeCriteria(criteria);
     if (!clean) return {accepted:false,reason:"INVALID_CRITERIA"};
     if (this.#inFlight || this.#state.status === "WAITING") return {accepted:false,reason:"ALREADY_RUNNING"};
     // The production factory below supplies only a source reviewed in code.
-    if (!this.#source || typeof this.#source.check !== "function" || !cleanLabel(this.#source.id)){
+    if (!this.sourceReady){
       this.#state = {status:"SOURCE_UNAVAILABLE",lastCheckedAt:null,nextCheckAt:null,slots:[]};
       return {accepted:false,reason:"SOURCE_UNAVAILABLE"};
     }
