@@ -49,10 +49,10 @@ class SiteTests(unittest.TestCase):
             if path == "oficinas-extranjeria.json":
                 route.fulfill(content_type="application/json", body=json.dumps(DIRECTORY))
                 return
-            if path not in {"index.html", "app.js", "styles.css", "observations.mjs", "followups.mjs"}:
+            if path not in {"index.html", "app.js", "styles.css", "observations.mjs", "followups.mjs", "monitor.mjs"}:
                 route.abort()
                 return
-            content_type = {"index.html": "text/html", "app.js": "text/javascript", "observations.mjs": "text/javascript", "followups.mjs": "text/javascript", "styles.css": "text/css"}[path]
+            content_type = {"index.html": "text/html", "app.js": "text/javascript", "observations.mjs": "text/javascript", "followups.mjs": "text/javascript", "monitor.mjs": "text/javascript", "styles.css": "text/css"}[path]
             route.fulfill(content_type=content_type, body=(ROOT / path).read_text())
         self.context.route("**/*", route_handler)
         self.page = self.context.new_page()
@@ -170,7 +170,7 @@ class RealFollowupTests(unittest.TestCase):
             path = url[len(base):].split("?")[0] or "index.html"
             if path == "oficinas-extranjeria.json":
                 route.fulfill(content_type="application/json", body=json.dumps(DIRECTORY))
-            elif path in {"index.html","app.js","styles.css","observations.mjs","followups.mjs"}:
+            elif path in {"index.html","app.js","styles.css","observations.mjs","followups.mjs", "monitor.mjs"}:
                 mime = "text/html" if path.endswith(".html") else "text/css" if path.endswith(".css") else "text/javascript"
                 route.fulfill(content_type=mime, body=(ROOT / path).read_text())
             else:
