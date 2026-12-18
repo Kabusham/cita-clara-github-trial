@@ -33,10 +33,34 @@ function portalAction(command={mode:"inspect"}, env=globalThis){
   if(!demo&&["inspect","observe"].includes(command.mode)){
     const headings=[...doc.querySelectorAll("h1,h2,h3,h4,legend")].filter(visible);
     const heading=headings.some(e=>/^(?:citas disponibles|selecciona(?:r)? (?:una )?cita|seleccione (?:una )?cita|seleccion de cita)$/.test(normalize(e.innerText)));
-    const dateTime=s=>/\b(?:[0-3]?\d[/-][01]?\d[/-](?:20)?\d{2}|20\d{2}-[01]\d-[0-3]\d)\b/.test(s)&&/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(s);
-    const choices=[...doc.querySelectorAll('input[type="radio"],select')].filter(e=>visible(e)&&!e.disabled&&!e.readOnly);
-    const datedChoice=choices.some(e=>e.tagName==="SELECT"?[...e.options].some(o=>!o.disabled&&!o.parentElement?.disabled&&o.value&&dateTime(o.text||"")):dateTime([...(e.labels||[])].map(x=>x.innerText).join(" ")));
-    if(heading&&datedChoice)return stop("POSSIBLE_SLOTS");
+    // A positive signal includes structured, validated date/time evidence.
+    // Read only individual appointment controls, never page prose or input values.
+    const parseChoice=text=>{
+      if(typeof text!=="string"||text.length>500)return null;
+      const dates=[...text.matchAll(/\b(?:(\d{1,2})[/-](\d{1,2})[/-](20\d{2})|(20\d{2})-(\d{2})-(\d{2}))\b/g)];
+      const times=[...text.matchAll(/\b([01]?\d|2[0-3]):([0-5]\d)\b/g)];
+      if(dates.length!==1||times.length!==1)return null;
+      const [,d,m,y,isoY,isoM,isoD]=dates[0];
+      const date=(isoY||y)+"-"+(isoM||m).padStart(2,"0")+"-"+(isoD||d).padStart(2,"0");
+      const parsed=new Date(date+"T00:00:00Z");
+      if(!Number.isFinite(+parsed)||parsed.toISOString().slice(0,10)!==date)return null;
+      const time=times[0][1].padStart(2,"0")+":"+times[0][2];
+      return {date,time};
+    };
+    if(heading){
+      const disabled=e=>e.disabled||e.matches?.(":disabled")===true||e.getAttribute?.("aria-disabled")==="true";
+      const choices=[...doc.querySelectorAll('input[type="radio"],select')].filter(e=>visible(e)&&!disabled(e)&&!e.readOnly&&!e.closest?.("[inert],[hidden],[aria-hidden=true]"));
+      const slots=new Map();
+      for(const e of choices){
+        const texts=e.tagName==="SELECT"?[...e.options].filter(o=>!disabled(o)&&!o.hidden&&!o.parentElement?.disabled&&!o.parentElement?.hidden&&o.value).map(o=>o.text||""):
+          [[...(e.labels||[])].filter(label=>!label.hidden&&(!label.getClientRects||visible(label))).map(label=>label.innerText||"").join(" ")];
+        for(const value of texts){
+          const slot=parseChoice(value);
+          if(slot)slots.set(slot.date+" "+slot.time,slot);
+        }
+      }
+      if(slots.size&&slots.size<=1000)return {...stop("POSSIBLE_SLOTS"),slots:[...slots.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,slot])=>slot)};
+    }
   }
   // Passive reads never return field metadata or values, and never write.
   if(command.mode==="observe")return stop("NO_SIGNAL");
