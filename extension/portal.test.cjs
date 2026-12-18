@@ -152,3 +152,38 @@ test("passive observation detects conditions without outputting field data or wr
   env.document.body.innerText="CAPTCHA";
   assert.equal(portalAction({mode:"observe"},env).state,"NEEDS_ACTION");
 });
+
+test("positive result returns only normalized date/time evidence, not personal data or values",()=>{
+  const env=fake("");
+  const heading={innerText:"Citas disponibles",getClientRects:()=>[1]};
+  const mk=(text,extra={})=>({tagName:"INPUT",labels:[{innerText:text}],getClientRects:()=>[1],...extra});
+  const options={tagName:"SELECT",getClientRects:()=>[1],options:[
+    {text:"21/12/2026 a las 9:30",value:"PRIVATE_TOKEN"},
+    {text:"2026-12-22 15:10",value:"PRIVATE_TOKEN"},
+    {text:"23/12/2026 10:00",value:"PRIVATE_TOKEN",disabled:true},
+    {text:"24/12/2026 10:00",value:"PRIVATE_TOKEN",parentElement:{disabled:true}},
+    {text:"25/12/2026 10:00",value:"",disabled:false},
+  ]};
+  const choices=[mk("Persona Ficticia: 21/12/2026 9:30"),mk("30/02/2027 10:00"),mk("21/12/2026 10:00 o 11:00"),mk("21/12/2026 10:00",{disabled:true}),mk("26/12/2026 10:00",{matches:()=>true}),options];
+  env.document.querySelectorAll=s=>s==="h1,h2,h3,h4,legend"?[heading]:s==='input[type="radio"],select'?choices:[];
+  const result=portalAction({mode:"observe"},env);
+  assert.equal(result.state,"POSSIBLE_SLOTS");
+  assert.deepEqual(result.slots,[{date:"2026-12-21",time:"09:30"},{date:"2026-12-22",time:"15:10"}]);
+  assert.ok(!JSON.stringify(result).includes("PRIVATE_TOKEN"));
+  assert.ok(!JSON.stringify(result).includes("Persona Ficticia"));
+});
+
+test("ambiguous or invalid dates, hidden choices and disabled fieldsets never prove availability",()=>{
+  const env=fake("");
+  const heading={innerText:"Citas disponibles",getClientRects:()=>[1]};
+  const choice={tagName:"INPUT",labels:[{innerText:"31/02/2027 10:00"}],getClientRects:()=>[1]};
+  env.document.querySelectorAll=s=>s==="h1,h2,h3,h4,legend"?[heading]:s==='input[type="radio"],select'?[choice]:[];
+  for(const text of ["31/02/2027 10:00","21/12/2026 10:00 o 11:00","21/12/2026 o 22/12/2026 10:00","21/12/2026 25:00"]){
+    choice.labels[0].innerText=text;
+    assert.equal(portalAction({mode:"observe"},env).state,"NO_SIGNAL");
+  }
+  choice.labels[0].innerText="21/12/2026 10:00";
+  choice.closest=()=>({});assert.equal(portalAction({mode:"observe"},env).state,"NO_SIGNAL");
+  delete choice.closest;choice.matches=()=>true;assert.equal(portalAction({mode:"observe"},env).state,"NO_SIGNAL");
+  delete choice.matches;choice.labels[0].hidden=true;assert.equal(portalAction({mode:"observe"},env).state,"NO_SIGNAL");
+});
