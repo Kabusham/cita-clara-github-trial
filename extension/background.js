@@ -46,7 +46,7 @@ async function updateTab(tabId,change,tab){
     await chrome.action.setTitle({tabId,title:label.title});
   }catch{}
   if(result.state==="POSSIBLE_SLOTS"){
-    try{await chrome.notifications.create(noticeId(result),{type:"basic",iconUrl:NOTIFICATION_ICON,title:"Cita Clara · Posible cita / موعد محتمل",message:"Revisa la pestaña oficial. No es una reserva confirmada. راجع الصفحة الرسمية، لا يوجد حجز مؤكد.",silent:false})}catch{}
+    try{await chrome.notifications.create(noticeId(result),{type:"basic",iconUrl:NOTIFICATION_ICON,title:"Cita Clara · Posible cita / موعد محتمل",message:"Fecha y hora observadas: "+result.slots[0].date+" "+result.slots[0].time+". Revisa la pestaña oficial. No es una reserva confirmada.",silent:false})}catch{}
   }
 }
 chrome.tabs.onUpdated.addListener((tabId,change,tab)=>{if(["loading","complete"].includes(change.status))return enqueue(()=>updateTab(tabId,change,tab))});
