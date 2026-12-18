@@ -16,7 +16,7 @@ Se ha probado una solicitud HTTP real con una fuente de prueba aislada en localh
 
 ## Pruebas
 
-`node --test extension/*.test.cjs local-engine/*.test.mjs site/*.test.mjs` — 97 pruebas locales.
+`node --test extension/*.test.cjs local-engine/*.test.mjs site/*.test.mjs` — 98 pruebas locales.
 Las pruebas de navegador Playwright se intentaron, pero el ejecutable interno de Chromium no estaba disponible. No se ha verificado el comportamiento de estas nuevas funciones en el navegador Windows del usuario ni contra una página positiva real.
 
 El proyecto conserva sus archivos de clientes cifrados. No se copia ni ejecuta código de CITA_CLIENT. No se incluyen mecanismos para eludir controles de acceso, CAPTCHAs, límites de tráfico o reservas.
