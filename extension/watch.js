@@ -24,8 +24,21 @@ function liveWatch(w,attempt,now=Date.now()){
 function watchURL(url,host){
   try{const u=new URL(url);return u.protocol==="https:"&&u.hostname===host&&watchHosts.includes(host)&&u.port===""&&/^\/icpplus(?:\/|$)/i.test(u.pathname)}catch{return false}
 }
+function validatedSlots(value){
+  if(!Array.isArray(value)||!value.length||value.length>1000)return null;
+  const slots=new Map();
+  for(const entry of value){
+    if(!entry||typeof entry.date!=="string"||!/^20\d{2}-\d{2}-\d{2}$/.test(entry.date)||typeof entry.time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(entry.time))return null;
+    const date=new Date(entry.date+"T00:00:00Z");
+    if(!Number.isFinite(+date)||date.toISOString().slice(0,10)!==entry.date)return null;
+    slots.set(entry.date+" "+entry.time,{date:entry.date,time:entry.time});
+  }
+  return [...slots.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([,slot])=>slot);
+}
 function classifyWatch(w,attempt,result,documentId,now=Date.now()){
   if(!liveWatch(w,attempt,now)||w.state||!documentId||documentId===w.sourceDocument||result?.official!==true||result.demo!==false||result.host!==w.host||!Object.hasOwn(WATCH_RESULTS,result.state))return null;
-  return {...w,state:result.state,resultDocument:documentId,observedAt:now};
+  const slots=result.state==="POSSIBLE_SLOTS"?validatedSlots(result.slots):undefined;
+  if(result.state==="POSSIBLE_SLOTS"&&!slots)return null;
+  return {...w,state:result.state,resultDocument:documentId,observedAt:now,...(slots?{slots}:{})};
 }
-if(typeof module!=="undefined")module.exports={WATCH_KEY,WATCH_PREF,WATCH_TTL,WATCH_RESULTS,makeWatch,liveWatch,watchURL,classifyWatch};
+if(typeof module!=="undefined")module.exports={WATCH_KEY,WATCH_PREF,WATCH_TTL,WATCH_RESULTS,makeWatch,liveWatch,watchURL,classifyWatch,validatedSlots};
