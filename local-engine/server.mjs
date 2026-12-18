@@ -2,13 +2,17 @@ import http from "node:http";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { transition } from "./engine.mjs";
+import { ReportMonitor } from "./report-monitor.mjs";
+import { createMonitorController } from "./monitor-controller.mjs";
+import { notifyDesktop } from "./desktop-alert.mjs";
 const PORT=8765, HOST="127.0.0.1", origin="http://"+HOST+":"+PORT;
 const token=randomBytes(32).toString("hex");
+const monitor=createMonitorController(new ReportMonitor({notify:notifyDesktop}));
 const fixtures=[["DEMO-001","Zaragoza","Toma de huellas"],["DEMO-002","Madrid","Recogida de TIE"],["DEMO-003","Valencia","Toma de huellas"]];
 let records=fixtures.map(([id,province,procedure])=>({id,province,procedure,state:"READY",archived:false,slots:[]}));
 let logs=[];
 const today=()=>{const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Madrid",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());return ["year","month","day"].map(type=>parts.find(p=>p.type===type).value).join("-")};
-const assets={"/":["index.html","text/html; charset=utf-8"],"/app.js":["app.js","text/javascript; charset=utf-8"],"/style.css":["style.css","text/css; charset=utf-8"],"/panel/":["../site/index.html","text/html; charset=utf-8"],"/panel/index.html":["../site/index.html","text/html; charset=utf-8"],"/panel/app.js":["../site/app.js","text/javascript; charset=utf-8"],"/panel/observations.mjs":["../site/observations.mjs","text/javascript; charset=utf-8"],"/panel/followups.mjs":["../site/followups.mjs","text/javascript; charset=utf-8"],"/panel/styles.css":["../site/styles.css","text/css; charset=utf-8"],"/panel/oficinas-extranjeria.json":["../site/oficinas-extranjeria.json","application/json; charset=utf-8"],"/demo-form":["demo-form.html","text/html; charset=utf-8"]};
+const assets={"/":["index.html","text/html; charset=utf-8"],"/app.js":["app.js","text/javascript; charset=utf-8"],"/style.css":["style.css","text/css; charset=utf-8"],"/panel/":["../site/index.html","text/html; charset=utf-8"],"/panel/index.html":["../site/index.html","text/html; charset=utf-8"],"/panel/app.js":["../site/app.js","text/javascript; charset=utf-8"],"/panel/observations.mjs":["../site/observations.mjs","text/javascript; charset=utf-8"],"/panel/followups.mjs":["../site/followups.mjs","text/javascript; charset=utf-8"],"/panel/monitor.mjs":["../site/monitor.mjs","text/javascript; charset=utf-8"],"/panel/styles.css":["../site/styles.css","text/css; charset=utf-8"],"/panel/oficinas-extranjeria.json":["../site/oficinas-extranjeria.json","application/json; charset=utf-8"],"/demo-form":["demo-form.html","text/html; charset=utf-8"]};
 // Exact allow-listed real panel assets. Same server, separate browser vault,
  // no applicant data or observations accepted by any server endpoint.
 for(const [route,value] of Object.entries(assets))if(route.startsWith("/panel/"))assets[route.replace("/panel/","/real-panel/")]=value;
@@ -34,6 +38,20 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==="GET"&&Object.hasOwn(demoResults,req.url))return send(res,200,demoResultHtml(demoResults[req.url]),"text/html; charset=utf-8",true);
     if(req.method==="GET"&&Object.hasOwn(assets,req.url)){const [name,type]=assets[req.url];return send(res,200,await readFile(new URL(name,import.meta.url)),type,true)}
     if(req.method==="GET"&&req.url==="/api/session")return send(res,200,{token,...snapshot()});
+    if(req.method==="GET"&&req.url==="/api/monitor/session")return send(res,200,{token,monitor:monitor.snapshot()});
+    if(req.method==="GET"&&req.url==="/api/monitor/status"){
+      if(req.headers["x-cita-token"]!==token)return send(res,403,{error:"SESSION_EXPIRED"});
+      return send(res,200,{monitor:monitor.snapshot()});
+    }
+    const monitorAction=req.method==="POST"&&(req.url==="/api/monitor/start"||req.url==="/api/monitor/stop");
+    if(monitorAction){
+      if(req.headers.origin!==origin)return send(res,403,{error:"INVALID_ORIGIN"});
+      if(req.headers["x-cita-token"]!==token)return send(res,403,{error:"SESSION_EXPIRED"});
+      if(req.headers["content-type"]?.split(";")[0].trim().toLowerCase()!=="application/json")return send(res,415,{error:"INVALID_CONTENT_TYPE"});
+      const action=await readJson(req);
+      const result=req.url.endsWith("/start")?monitor.start(action):monitor.stop(action);
+      return send(res,result.http,result.body);
+    }
     if(req.method!=="POST"||req.url!=="/api/action")return send(res,404,{error:"NOT_FOUND"});
     if(req.headers.origin!==origin)return send(res,403,{error:"INVALID_ORIGIN"});
     if(req.headers["x-cita-token"]!==token)return send(res,403,{error:"SESSION_EXPIRED"});
@@ -51,4 +69,4 @@ const server=http.createServer(async(req,res)=>{
   }catch(e){if(!res.headersSent&&!res.destroyed)send(res,400,{error:"INVALID_REQUEST"})}
 });
 server.on("error",e=>{console.error("No se pudo iniciar el simulador:",e.code||"ERROR");process.exitCode=1});
-server.listen(PORT,HOST,()=>console.log("Cita Clara SIMULADOR: "+origin+" (Ctrl+C para cerrar). Sin conexión al portal real."));
+server.listen(PORT,HOST,()=>console.log("Cita Clara SIMULADOR: "+origin+" (Ctrl+C para cerrar). Sin conexión al portal oficial. Monitor de avisos públicos CitaEx disponible en /real-panel/."));

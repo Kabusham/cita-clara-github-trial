@@ -11,7 +11,7 @@
   <header class="top"><a class="brand" href="#"><span class="logo">C</span><span>Cita Clara<small id="brand-mode">PRUEBA GRATUITA</small></span></a><span class="pill" id="header-pill">GitHub · sin coste</span></header>
   <main>
     <div id="local-test-notice" class="notice" hidden><strong>Laboratorio local: usa únicamente datos ficticios.</strong> Esta copia no contiene los expedientes de la web publicada. <a href="/demo-form" target="_blank" rel="noopener">Abrir formulario de prueba</a></div>
-    <div id="real-notice" class="notice" hidden><strong>Panel real local / ملفات حقيقية.</strong> Independiente de la prueba. Solo comprobación manual en ICP+; sin reservas, sin búsqueda automática y sin publicación en GitHub. <a href="/panel/">Volver a la prueba ficticia</a></div>
+    <div id="real-notice" class="notice" hidden><strong>Panel real local / ملفات حقيقية.</strong> Independiente de la prueba. Sin reserva automática ni publicación en GitHub. El seguimiento automático lee avisos públicos de CitaEx, no la agenda oficial. <a href="/panel/">Volver a la prueba ficticia</a></div>
     <section id="welcome" class="welcome card">
       <div class="eyebrow">ESPACIO LOCAL</div><h1>Seguimiento de citas de extranjería</h1>
       <p id="welcome-text">Esta prueba guarda los datos del cliente cifrados en este navegador. La solicitud de búsqueda que se envía a GitHub solo contiene provincia, localidad, oficina y trámite.</p>
@@ -23,6 +23,22 @@
       <div class="heading"><div><div class="eyebrow">SERVICIO INDEPENDIENTE</div><h1>Solicitudes</h1><p>Selecciona provincia, cualquier localidad o una localidad concreta, oficina y trámite.</p></div><a class="button secondary" href="https://mptmd.sede.gob.es/pagina?id=Extranjeria-cita-previa-extranjeria" target="_blank" rel="noopener">Abrir portal oficial ↗</a></div>
       <div class="notice" id="public-test-notice"><strong>Modo de prueba gratuito:</strong> los criterios que publiques como GitHub Issue serán públicos. No incluyas datos del cliente. La programación solicita una revisión cada 10 minutos, pero GitHub puede retrasarla. La automatización se detendrá ante CAPTCHA, bloqueo o cambios inesperados. No reserva citas.</div>
       <div class="notice" id="public-status-notice" role="status"><strong>Búsqueda automática pendiente de verificación.</strong> La prueba del 22/10/2026 abrió la página informativa, pero ICP+ no respondió en 45 segundos. No se comprobó disponibilidad en ninguna provincia. <a href="https://github.com/Kabusham/cita-clara-github-trial/actions/runs/39696147967" target="_blank" rel="noopener">Ver comprobación</a></div>
+      <section id="automatic-monitor" class="card follow-up" hidden>
+        <div class="row"><h2>Buscar aperturas de citas / البحث عن فتح المواعيد</h2><div class="monitor-buttons"><button id="monitor-test-sound" class="secondary small" type="button">Probar sonido / تجربة الصوت</button> <button id="monitor-stop" class="secondary small" type="button" disabled>Detener / إيقاف</button></div></div>
+        <p id="monitor-state" role="status" aria-live="polite">Comprobando conexión local…</p>
+        <p id="monitor-client"></p>
+        <div class="follow-summary"><div><strong id="monitor-last">—</strong><span>Última consulta / آخر فحص</span></div><div><strong id="monitor-next">—</strong><span>Próxima consulta / الفحص التالي</span></div><div><strong>10 min</strong><span>Intervalo / الفترة</span></div></div>
+        <p id="monitor-coverage" class="muted"></p>
+        <section id="monitor-report" class="result report-alert" hidden>
+          <h3>Nuevo aviso de posible apertura / رصد فتح محتمل جديد</h3>
+          <p>Fecha de detección del proveedor (no fecha de cita): <strong id="monitor-detection-time"></strong></p>
+          <ul id="monitor-slots"></ul>
+          <a class="button" href="https://icp.administracionelectronica.gob.es/icpplus/index.html" target="_blank" rel="noopener">Verificar y reservar en ICP+ / تحقّق واحجز في الموقع الرسمي</a>
+          <p><a href="https://citaex.com/disponibilidad-citas" target="_blank" rel="noopener">Fuente CitaEx (tercero) / المصدر غير الحكومي</a></p>
+        </section>
+        <p id="monitor-feedback" role="status" aria-live="polite"></p>
+        <p class="muted">Cada 10 minutos consulta el índice público CitaEx; no consulta ICP+ ni reserva. El primer resultado es la referencia: solo avisa de nuevos registros coincidentes posteriores, no de antiguas detecciones. La fuente puede retrasarse y no indica fechas concretas de cita, disponibilidad actual ni si exige Cl@ve. Los datos personales permanecen en el navegador. Mantén el motor local abierto.</p>
+      </section>
       <section id="follow-up" class="card follow-up" hidden>
         <div class="row follow-heading"><div><h2>Seguimiento sin identificación digital / متابعة المواعيد</h2><p class="muted">Recordatorios locales para revisar manualmente el portal. No se consultan citas automáticamente.</p></div><button type="button" class="secondary small" id="follow-sound" aria-pressed="false">Activar sonido de revisión / تفعيل صوت التذكير</button></div>
         <div class="follow-summary" aria-label="Resumen"><div><strong id="follow-due">0</strong><span>Por revisar / بانتظار الفحص</span></div><div><strong id="follow-waiting">0</strong><span>En espera / قيد الانتظار</span></div><div><strong id="follow-review">0</strong><span>Atención manual / مراجعة يدوية</span></div></div>
@@ -56,6 +72,7 @@
               <label>Desde<input id="from" type="date"></label><label>Hasta<input id="to" type="date"></label>
             </div>
             <button class="primary" type="submit" id="save-request">Guardar y preparar búsqueda</button>
+            <button class="primary" type="submit" id="save-and-monitor" hidden>Guardar y activar búsqueda / حفظ وتشغيل البحث</button>
           </form>
           <div id="result" class="result" role="status" aria-live="polite" hidden></div>
         </section>

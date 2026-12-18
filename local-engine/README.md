@@ -54,3 +54,16 @@ Actualiza **el motor local** (toda la carpeta descargada) y sigue usando la exte
 **El temporizador no abre ni consulta ICP+**, no envía datos al servidor ni a GitHub y no usa identificación digital, Cl@ve, certificados, CAPTCHA ni reservas automáticas. Es una cola de comprobaciones manuales asistidas, no un monitor de disponibilidad en segundo plano.
 
 Pruebas: `node --test extension/*.test.cjs local-engine/*.test.mjs site/*.test.mjs` (66 pruebas). Se añadieron pruebas browser-style de la cola, persistencia, bloqueo y separación de datos en `tests/test_site.py`; no se pudieron ejecutar en el entorno de desarrollo por falta del binario Chromium. Queda por comprobar la interfaz y el aviso en el navegador real.
+
+## 0.10.0 — Búsqueda automática de avisos públicos
+
+El panel real local incluye el monitor de **nuevas detecciones publicadas por CitaEx** (un tercero, no el portal oficial). No se necesita modificar la extensión, usar Cl@ve ni contactar con soporte.
+
+1. Ejecuta `node local-engine/server.mjs` en la carpeta actualizada (Node.js 22+). Abre http://127.0.0.1:8765/real-panel/ con el mismo navegador y la misma clave para conservar tus fichas cifradas.
+2. Guarda o elige una ficha autorizada, provincia, trámite y oficina. Pulsa **Activar búsqueda / تشغيل البحث**, o guarda y activa en una sola acción con **Guardar y activar búsqueda**. Un solo trabajo puede estar activo. El primer GET registra la referencia sin sonido. 
+3. El servidor lee el índice JSON público de CitaEx cada diez minutos (`https://api.citaex.com/api/availability-index`, sin enviar identidad ni criterios). Solo una marca nueva y reciente del trámite/provincia correspondiente emite un aviso. Un cambio de contador, una respuesta repetida o una fecha histórica recuperada no producen avisos. La fecha es la marca textual del proveedor, no la fecha de una cita.
+4. Si el proveedor no identifica la oficina elegida, el monitor no amplía la búsqueda. El seguimiento por provincia completa con cualquier oficina tiene una mayor cobertura. Un trámite no clasificable se rechaza; las categorías del índice son agrupaciones (huellas, TIE, NIE, asilo, regreso, invitación), no necesariamente la etiqueta exacta de ICP+. Las preferencias de fecha de la cita y disponibilidad sin identificación digital no se pueden verificar con este índice.
+5. Con el servidor abierto, la señal sonora local se intenta incluso si el panel está cerrado, y el panel muestra la última detección nueva. Puedes probar el sonido del navegador con **Probar sonido**. Comprueba inmediatamente el portal oficial y reserva tú; no hay reserva automática. El monitor continúa hasta que pulses Detener, el servidor se cierre o la fuente devuelva error/rechazo. Si el servidor se reinicia, reactiva la ficha; la asociación permanece cifrada pero el trabajo en memoria no se restaura.
+6. CitaEx puede retrasar o no publicar detecciones; ausencia de avisos no significa ausencia de citas. No se realizan consultas automatizadas al portal ICP+, ni se utiliza identidad digital.
+
+Pruebas: `node --test extension/*.test.cjs local-engine/*.test.mjs site/*.test.mjs`. Se validó el lector con el JSON público del 18/12/2026 y con escenarios de prueba controlados, incluyendo deduplicación, ámbito y cancelación. La confirmación de disponibilidad oficial y de sonido en el equipo Windows del usuario queda pendiente.
